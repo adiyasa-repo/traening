@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Træning</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0a0d12; --card:#131922; --card2:#1a222d; --card3:#212b38; --line:#253041;
+    --text:#eef1f5; --muted:#8994a3; --dim:#5d6878;
+    --accent:#4f8cff; --accent2:#7c5cff; --ok:#22c55e; --okbg:#0f2a1b; --okline:#1d5a37;
+    --gold:#fbbf24; --warn:#f59e0b; --bad:#ef4444;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+  button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  button:active{filter:brightness(1.25)}
+  .tick:active{transform:scale(.9)}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+  input,select{font:inherit;color:var(--text)}
+  .app{max-width:560px;margin:0 auto;padding:14px 14px 240px}
+
+  /* header */
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:2px 2px 14px}
+  h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.01em}
+  h2{font-size:15px;margin:22px 4px 10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .btn{height:38px;padding:0 14px;border-radius:12px;background:var(--card2);font-size:14px;font-weight:650;display:inline-flex;align-items:center;gap:6px}
+  .btn.ghost{background:transparent;border:1px solid var(--line)}
+  .btn.end{background:linear-gradient(135deg,#3b1d1d,#2a1515);color:#fca5a5}
+  .sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  .dot.q{background:var(--warn)} .dot.err{background:var(--bad)}
+
+  /* home */
+  .day{position:relative;display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;margin-bottom:12px;overflow:hidden}
+  .day.next{border-color:#33508a;background:linear-gradient(160deg,#16213a 0%,var(--card) 60%)}
+  .day b{display:block;font-size:19px;margin-bottom:4px}
+  .day .ex-list{color:var(--muted);font-size:13px;line-height:1.45}
+  .day .row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent);color:#fff}
+  .day .go{color:var(--accent);font-weight:700}
+  .day.ghost{background:transparent;border-style:dashed;color:var(--muted);text-align:center;padding:14px}
+
+  /* session progress */
+  .prog{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+  .prog .nums{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .prog .nums b{color:var(--text);font-size:15px}
+  .track{height:8px;border-radius:99px;background:var(--card3);overflow:hidden}
+  .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .35s ease}
+
+  /* exercise cards */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+  .card.active{border-color:#3a5fa8;box-shadow:0 0 0 1px #3a5fa855,0 8px 28px -12px #4f8cff66}
+  .card.done{background:#0f1712;border-color:var(--okline)}
+  .ch{display:flex;align-items:center;gap:12px}
+  .num{flex:0 0 34px;height:34px;border-radius:11px;background:var(--card3);display:flex;align-items:center;justify-content:center;font-weight:750;font-size:15px;color:var(--muted)}
+  .card.active .num{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .card.done .num{background:var(--ok);color:#052e14}
+  .ttl{flex:1;min-width:0}
+  .ex-name{font-weight:720;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+  .summary{font-size:13px;color:#86efac;margin-top:2px}
+  .pill{font-size:13px;font-weight:700;color:var(--muted);background:var(--card2);padding:5px 10px;border-radius:999px}
+  .card.done .pill{color:#86efac;background:#163524}
+  .tools{display:flex;gap:6px}
+  .tools button{width:32px;height:32px;border-radius:9px;background:var(--card2);font-size:15px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{font-size:12.5px;color:var(--muted);background:var(--card2);border-radius:10px;padding:6px 9px}
+  .chip b{color:var(--text);font-weight:650}
+  .chip.pr b{color:var(--gold)}
+  .prline{display:flex;align-items:baseline;gap:8px;margin-top:10px;font-size:15px;color:var(--muted)}
+  .prline b{font-size:17px;color:var(--gold);font-weight:750}
+  .prline .ago{margin-left:auto;font-size:13px;font-weight:650;color:var(--text);background:var(--card2);padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .prline.first b{color:var(--text)}
+  .sets{margin-top:12px}
+  .set{display:grid;grid-template-columns:26px 1fr 1fr 52px;gap:8px;align-items:center;margin-bottom:8px}
+  .set .n{color:var(--dim);font-size:14px;font-weight:700;text-align:center}
+  .fld{position:relative}
+  .fld input{width:100%;height:50px;border-radius:13px;border:1px solid var(--line);background:var(--card2);padding:0 42px 0 14px;font-size:19px;font-weight:700;transition:border-color .15s,background .15s}
+  .fld input:focus{outline:none;border-color:var(--accent);background:#1b2738}
+  .fld input::placeholder{color:#56616f;font-weight:500;font-style:italic;font-size:15px}
+  .fld span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:12px;font-weight:600;pointer-events:none}
+  .tick{height:50px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:var(--dim);display:flex;align-items:center;justify-content:center;transition:transform .12s}
+  .tick:active{transform:scale(.92)}
+  .tick svg{width:22px;height:22px}
+  .set.ok .fld input{background:transparent;border-color:transparent;color:var(--text)}
+  .set.ok .fld span{color:var(--muted)}
+  .set.ok .tick{background:#e8ebef;border-color:#e8ebef;color:#0a0d12}
+  .set.ok .n{color:var(--text)}
+  .set.pr .fld input{background:transparent;border-color:transparent;color:#fde68a}
+  .set.pr .tick{background:var(--gold);border-color:var(--gold);color:#3a2a00}
+  .fld input.need{border:2px dashed #ffd23f;background:#2b2610;animation:shake .3s}
+  @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .set.just .tick{animation:pop .3s ease}
+  .cf{display:flex;gap:8px}
+  .small{flex:1;height:38px;border-radius:11px;background:var(--card2);color:var(--muted);font-size:14px;font-weight:600}
+  .add{display:block;width:100%;padding:15px;border-radius:16px;border:1px dashed var(--line);color:var(--muted);font-weight:600;margin-top:4px}
+
+  /* stopwatch */
+  .bar{position:fixed;left:0;right:0;bottom:60px;background:#0c1118f0;border-top:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .bar-in{max-width:560px;margin:0 auto;padding:8px 14px 10px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  .clock{text-align:center}
+  .clock .l{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .clock .v{font-size:30px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .clock.rest .v{color:#9cc0ff}
+  .bar button{height:46px;border-radius:13px;font-weight:750;font-size:16px;background:var(--card2)}
+  .bar button:disabled{opacity:.35}
+  .bar .go{background:#14532d;color:#bbf7d0}
+  .bar .stop{background:#4c1d1d;color:#fecaca}
+
+  /* nav */
+  nav{position:fixed;left:0;right:0;bottom:0;background:#0a0d12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .nav-in{max-width:560px;margin:0 auto;display:flex}
+  nav button{flex:1;height:60px;color:var(--dim);font-weight:650;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  nav button svg{width:22px;height:22px}
+  nav button.on{color:var(--text)}
+
+  /* overview */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .tile .v{font-size:26px;font-weight:780;letter-spacing:-.01em}
+  .tile .l{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .tile.hl{background:linear-gradient(150deg,#18233d,var(--card) 70%);border-color:#2f4777}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .mrow{display:grid;grid-template-columns:96px 1fr 62px;gap:10px;align-items:center;padding:7px 0}
+  .mrow .nm{font-size:14px;font-weight:600}
+  .mrow .val{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .mrow .val b{color:var(--text)}
+  .mbar{position:relative;height:10px;border-radius:99px;background:var(--card3);overflow:hidden}
+  .mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--dim)}
+  .mbar i.mid{background:var(--warn)} .mbar i.hit{background:var(--ok)}
+  .mbar s{position:absolute;top:-2px;bottom:-2px;width:2px;background:#cbd5e1aa;border-radius:2px}
+  .legend{font-size:12px;color:var(--muted);margin-top:8px}
+  .weeks{display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:18px}
+  .wk{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+  .wk .b{width:100%;border-radius:8px 8px 4px 4px;background:var(--card3);position:relative;min-height:4px}
+  .wk.now .b{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .wk .c{font-size:12px;font-weight:700;color:var(--text)}
+  .wk .x{font-size:11px;color:var(--dim)}
+  .alltime .mrow{grid-template-columns:110px 1fr 54px}
+
+  /* sheet/modal */
+  .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;z-index:10}
+  .sheet{background:var(--card);width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;max-height:88vh;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+  .sheet-h{display:flex;gap:8px;padding:14px;border-bottom:1px solid var(--line)}
+  .sheet-h input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card2);padding:0 14px}
+  .list{overflow:auto;padding:4px 0}
+  .list button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .list span{color:var(--muted);font-size:13px}
+  .list .new{color:#9cc0ff;font-weight:650}
+  .newform,.fin{padding:14px 16px 22px;overflow:auto}
+  .newform label,.form label{display:block;font-size:13px;color:var(--muted);margin:12px 2px 5px}
+  .newform input,.newform select,.form input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:0 14px;font-size:16px}
+  .form .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .primary{width:100%;height:52px;margin-top:16px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));font-weight:750;font-size:16px;color:#fff}
+  .secondary{width:100%;height:48px;margin-top:8px;border-radius:14px;background:var(--card2);font-weight:650;color:var(--muted)}
+  .fin h3{font-size:22px;margin:4px 0 4px}
+  .fin .tiles{margin-top:14px}
+  .fin .warn{font-size:13px;color:var(--warn);margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  td,th{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  td:first-child,th:first-child{text-align:left}
+  .msg{padding:30px 10px;text-align:center;color:var(--muted)}
+  .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--card3);border:1px solid var(--line);padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:20;box-shadow:0 10px 30px -10px #000}
+  .toast.gold{background:#3a2c08;border-color:#7a5a12;color:#fde68a}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="msg">Henter…</div></div>
+<div id="bar"></div>
+<nav><div class="nav-in">
+  <button data-a="tab" data-t="train" id="navTrain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Træning</button>
+  <button data-a="tab" data-t="stats" id="navStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Oversigt</button>
+  <button data-a="tab" data-t="body" id="navBody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 20l2-9h6l2 9M12 4a2.5 2.5 0 110 5 2.5 2.5 0 010-5z"/></svg>Krop</button>
+</div></nav>
+<div id="modal"></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbx8SC3PP9qH6soimo0yS_c91fktb8CTARodGgOp8OYS0il7wmeEfrGD_fb1dfjuoFdMwQ/exec';
+const LS_KEY = 'traening.key';
+// Nøglen står ikke i koden. Første gang åbnes siden med ?k=… – så gemmes den på telefonen og fjernes fra adresselinjen.
+const KEY = (() => {
+  try {
+    const u = new URL(location.href), k = u.searchParams.get('k');
+    if (k){ localStorage.setItem(LS_KEY, k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); return k; }
+    return localStorage.getItem(LS_KEY) || '';
+  } catch(e){ return ''; }
+})();
+const LS_STATE = 'traening.state.v1';
+const LS_BOOT = 'traening.boot.v1';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+let boot = lsGet(LS_BOOT);
+let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
+if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
+let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
+const isTyping = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,select')); };
+
+// ---------- storage ----------
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function save(){ lsSet(LS_STATE, st); }
+
+// ---------- server ----------
+async function call(fn, ...args){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, key: KEY, args }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, redirect: 'follow' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Serverfejl');
+    return j.data;
+  } finally { clearTimeout(t); }
+}
+async function loadBoot(){
+  try {
+    boot = await call('getBootstrap');
+    lsSet(LS_BOOT, boot);
+    if (isTyping()) pendingRender = true; else render();
+  } catch(e){
+    if (!boot) document.getElementById('app').innerHTML =
+      '<div class="msg">Kunne ikke hente data.<br><br><button class="btn" data-a="reload">Prøv igen</button></div>';
+    else toast('Offline – viser gemte data');
+  }
+}
+
+// ---------- helpers ----------
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtN = n => (n == null || n === '') ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+const parseN = v => { if (v == null) return null; const n = parseFloat(String(v).trim().replace(',', '.')); return isFinite(n) ? n : null; };
+const shortDate = k => k ? k.slice(8, 10) + '/' + k.slice(5, 7) : '';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const dkToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' }).format(new Date());
+const e1rm = (w, r) => w * (1 + r / 30);
+function daysAgo(k){
+  if (!k) return null;
+  const a = Date.UTC(+k.slice(0,4), +k.slice(5,7) - 1, +k.slice(8,10)), t = dkToday();
+  const b = Date.UTC(+t.slice(0,4), +t.slice(5,7) - 1, +t.slice(8,10));
+  return Math.round((b - a) / 864e5);
+}
+function agoTxt(k){
+  const d = daysAgo(k); if (d == null) return 'Aldrig';
+  return d === 0 ? 'i dag' : d === 1 ? 'i går' : d + ' dage siden';
+}
+function fmtSets(sets){
+  if (!sets || !sets.length) return '';
+  const w0 = sets[0][0];
+  if (sets.every(s => s[0] === w0)) return fmtN(w0) + ' kg × ' + sets.map(s => s[1]).join(' / ');
+  return sets.map(s => fmtN(s[0]) + '×' + s[1]).join(' / ');
+}
+function fmtClock(ms){
+  const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  const pad = x => String(x).padStart(2, '0');
+  return h ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+}
+function toast(t, gold){
+  const el = document.createElement('div'); el.className = 'toast' + (gold ? ' gold' : ''); el.textContent = t;
+  document.body.appendChild(el); setTimeout(() => el.remove(), gold ? 3200 : 2200);
+}
+function findProgramEx(name){
+  for (const d of (boot ? boot.days : [])) for (const e of d.exercises) if (e.name === name) return e;
+  return null;
+}
+function prBest(name){
+  const stat = boot && boot.stats[name];
+  return stat ? Math.max.apply(null, stat.pr.sets.map(s => e1rm(s[0], s[1]))) : null;
+}
+function makeEx(name, plan){
+  const stat = boot && boot.stats[name];
+  const last = stat ? stat.last.sets : [];
+  const n = plan ? plan.sets : Math.max(3, last.length || 0);
+  const sets = [];
+  for (let i = 0; i < n; i++){
+    const ref = last[i] || last[last.length - 1];
+    sets.push({ w: ref ? fmtN(ref[0]) : '', r: ref ? String(ref[1]) : '', ph: '', done: false, id: null, tw: false, pr: false });
+  }
+  return { uid: uid(), name, sets, open: false };
+}
+function sessionCounts(s){
+  let done = 0, total = 0, vol = 0, prs = 0;
+  s.ex.forEach(e => e.sets.forEach(x => { total++; if (x.done){ done++; vol += (parseN(x.w) || 0) * (parseN(x.r) || 0); if (x.pr) prs++; } }));
+  return { done, total, vol, prs };
+}
+
+// ---------- session ----------
+function startSession(dayName){
+  const day = boot.days.find(d => d.name === dayName);
+  st.session = { workout: day ? day.name : 'Fri træning', date: dkToday(),
+                 ex: day ? day.exercises.map(e => makeEx(e.name, e)) : [] };
+  save(); render(); requestWake(); window.scrollTo(0, 0);
+}
+function openFinish(){
+  const s = st.session; if (!s) return;
+  const c = sessionCounts(s);
+  const dur = st.sw.before || st.sw.running ? fmtClock(swTotal()) : '–';
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
+    '<h3>' + (c.done ? 'Godt arbejde 💪' : 'Afslut træning?') + '</h3><div class="sub">' + esc(s.workout) + ' · ' + shortDate(s.date) + '</div>' +
+    '<div class="tiles">' +
+      tile(c.done + ' / ' + c.total, 'sæt logget') + tile(fmtN(Math.round(c.vol / 10) / 100) + ' t', 'volumen') +
+      tile(dur, 'tid (stopur)') + tile(c.prs, c.prs === 1 ? 'ny PR' : 'nye PR', c.prs > 0) +
+    '</div>' +
+    (st.queue.length ? '<div class="warn">' + st.queue.length + ' ændring(er) venter på at blive sendt. De sendes, når der er forbindelse.</div>' : '') +
+    '<button class="primary" data-a="finishNow">Afslut træning</button>' +
+    '<button class="secondary" data-a="closeModal">Fortsæt</button></div></div></div>';
+}
+function finishNow(){
+  st.session = null; save(); releaseWake(); closeModal(); render(); flush(); loadBoot(); window.scrollTo(0, 0);
+}
+function enqueue(op){
+  if (op.type === 'del'){
+    const i = st.queue.findIndex(o => o.type === 'log' && o.item.id === op.id);
+    if (i >= 0){ st.queue.splice(i, 1); return; }
+  }
+  st.queue.push(op);
+}
+function tick(ei, si){
+  const s = st.session, ex = s.ex[ei], set = ex.sets[si];
+  if (set.done){
+    if (set.id) enqueue({ type: 'del', id: set.id });
+    set.done = false; set.id = null; set.pr = false; ex.open = true;
+    save(); refresh([ei]); flush(); return;
+  }
+  const w = parseN(set.w), r = parseN(set.r !== '' ? set.r : null);
+  if (w === null || w < 0 || r === null || r <= 0){
+    const which = (w === null || w < 0) ? 'w' : 'r';
+    const inp = document.querySelector('[data-in="' + which + '"][data-e="' + ei + '"][data-s="' + si + '"]');
+    toast(which === 'r' ? 'Skriv antal reps først' : 'Skriv vægten først');
+    if (inp){ inp.classList.remove('need'); void inp.offsetWidth; inp.classList.add('need'); inp.focus(); }
+    return;
+  }
+  const now = Date.now();
+  const setNo = ex.sets.filter(x => x.done).length + 1;
+  set.done = true; set.id = uid(); set.w = fmtN(w); set.r = String(r);
+  // PR: bedre end tidligere PR og end dagens hidtil bedste
+  const best = prBest(ex.name);
+  const todayBest = Math.max(0, ...ex.sets.filter(x => x.done && x !== set).map(x => e1rm(parseN(x.w) || 0, parseN(x.r) || 0)));
+  const val = e1rm(w, r);
+  set.pr = best !== null && val > best + 1e-9 && val > todayBest + 1e-9;
+  if (set.pr){ ex.sets.forEach(x => { if (x !== set) x.pr = false; }); toast('Ny PR på ' + ex.name + ' 🏆', true); }
+  ex.sets.forEach((x, j) => { if (j > si && !x.done && !x.tw) x.w = fmtN(w); });
+  if (ex.sets.every(x => x.done)) ex.open = false;
+  justTicked = ei + '-' + si;
+  enqueue({ type: 'log', item: { id: set.id, date: s.date, workout: s.workout, exercise: ex.name, set: setNo, weight: w, reps: r, ts: now, rest: null } });
+  if (navigator.vibrate) navigator.vibrate(set.pr ? [30, 60, 30] : 25);
+  save(); refresh([ei]); flush();
+}
+async function flush(){
+  if (flushing || !st.queue.length) { renderSync(); return; }
+  flushing = true; renderSync();
+  try {
+    while (st.queue.length){
+      const before = st.queue.length;
+      if (st.queue[0].type === 'log'){
+        const batch = [];
+        for (const o of st.queue){ if (o.type !== 'log') break; batch.push(o.item); }
+        const res = await call('logSets', batch);
+        const ok = new Set(res.saved);
+        st.queue = st.queue.filter(o => !(o.type === 'log' && ok.has(o.item.id)));
+      } else {
+        const ids = [];
+        for (const o of st.queue){ if (o.type !== 'del') break; ids.push(o.id); }
+        await call('deleteSets', ids);
+        st.queue = st.queue.filter(o => !(o.type === 'del' && ids.includes(o.id)));
+      }
+      save();
+      if (st.queue.length >= before) break;
+    }
+    syncErr = false;
+  } catch(e){
+    syncErr = true; setTimeout(flush, 15000);
+  } finally {
+    flushing = false; renderSync();
+  }
+}
+
+// ---------- wake lock ----------
+async function requestWake(){
+  try { if ('wakeLock' in navigator && (st.session || st.sw.running)) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+}
+function releaseWake(){ try { if (wakeLock) wakeLock.release(); } catch(e){} wakeLock = null; }
+
+// ---------- render ----------
+function render(){ try { renderInner(); } catch(e){ toast('Fejl: ' + (e && e.message || e)); console.error(e); } }
+function renderInner(){
+  document.getElementById('navTrain').classList.toggle('on', st.tab === 'train');
+  document.getElementById('navStats').classList.toggle('on', st.tab === 'stats');
+  document.getElementById('navBody').classList.toggle('on', st.tab === 'body');
+  const app = document.getElementById('app');
+  if (!boot){ app.innerHTML = '<div class="msg">Henter…</div>'; return; }
+  if (st.tab === 'body') app.innerHTML = renderBody();
+  else if (st.tab === 'stats') app.innerHTML = renderStats();
+  else app.innerHTML = st.session ? renderSession() : renderHome();
+  justTicked = null;
+  renderBar(); renderSync();
+}
+const syncHtml = () => '<div class="sync" id="sync"></div>';
+function renderSync(){
+  const el = document.getElementById('sync'); if (!el) return;
+  const q = st.queue.length;
+  const cls = syncErr ? 'err' : (q ? 'q' : '');
+  const txt = syncErr ? 'Offline – ' + q + ' i kø' : (flushing ? 'Gemmer…' : (q ? q + ' i kø' : 'Alt gemt'));
+  el.innerHTML = '<span class="dot ' + cls + '"></span>' + txt;
+}
+function tile(v, l, hl){ return '<div class="tile' + (hl ? ' hl' : '') + '"><div class="v">' + esc(v) + '</div><div class="l">' + esc(l) + '</div></div>'; }
+
+function renderHome(){
+  // Næste dag = den der er længst siden
+  let nextName = null, nextAgo = -1;
+  boot.days.forEach(d => { const a = daysAgo(boot.lastByWorkout[d.name]); const v = a == null ? 9999 : a; if (v > nextAgo){ nextAgo = v; nextName = d.name; } });
+  let h = '<div class="top"><div><h1>Træning</h1>' + syncHtml() + '</div></div>';
+  boot.days.forEach(d => {
+    const sets = d.exercises.reduce((a, e) => a + e.sets, 0);
+    const last = boot.lastByWorkout[d.name];
+    const isNext = d.name === nextName;
+    h += '<button class="day' + (isNext ? ' next' : '') + '" data-a="start" data-d="' + esc(d.name) + '">' +
+         (isNext ? '<span class="badge" style="float:right">Næste</span>' : '') +
+         '<b>' + esc(d.name) + '</b>' +
+         '<div class="ex-list">' + d.exercises.map(e => esc(e.name)).join(' · ') + '</div>' +
+         '<div class="row"><span>' + d.exercises.length + ' øvelser · ' + sets + ' sæt · ' + agoTxt(last) + '</span><span class="go">Start →</span></div></button>';
+  });
+  h += '<button class="day ghost" data-a="start" data-d="">+ Tom træning</button>';
+  return h;
+}
+
+function renderSession(){
+  const s = st.session, c = sessionCounts(s);
+  const activeIdx = s.ex.findIndex(e => e.sets.some(x => !x.done));
+  let h = '<div class="top"><div><h1>' + esc(s.workout) + '</h1>' +
+          '<div class="sub">' + shortDate(s.date) + (s.date !== dkToday() ? ' · ikke i dag' : '') + '</div>' + syncHtml() + '</div>' +
+          '<div style="display:flex;gap:6px"><button class="btn end" data-a="finish">Afslut</button></div></div>';
+  h += progHtml();
+  renderedActive = activeIdx;
+  s.ex.forEach((ex, ei) => { h += renderCard(ex, ei, s.ex.length, ei === activeIdx); });
+  h += '<button class="add" data-a="openAdd">+ Tilføj øvelse</button>';
+  return h;
+}
+function progHtml(){
+  const c = sessionCounts(st.session);
+  const pct = c.total ? Math.round(c.done / c.total * 100) : 0;
+  return '<div class="prog" id="prog"><div class="nums"><span><b>' + c.done + '</b> af ' + c.total + ' sæt</span><span>' +
+       (c.prs ? '🏆 ' + c.prs + ' PR · ' : '') + fmtN(Math.round(c.vol / 10) / 100) + ' t volumen</span></div>' +
+       '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+}
+// Tegner kun de kort, der er ændret – resten af siden bliver stående
+function refresh(eis){
+  const s = st.session;
+  if (st.tab !== 'train' || !s || !document.getElementById('prog')) return render();
+  const act = s.ex.findIndex(e => e.sets.some(x => !x.done));
+  const todo = new Set(eis);
+  if (act !== renderedActive){ todo.add(act); todo.add(renderedActive); }
+  for (const i of todo){
+    if (i < 0 || i >= s.ex.length) continue;
+    const el = document.getElementById('c' + i); if (!el) return render();
+    el.outerHTML = renderCard(s.ex[i], i, s.ex.length, i === act);
+  }
+  renderedActive = act;
+  document.getElementById('prog').outerHTML = progHtml();
+  justTicked = null; renderSync();
+}
+
+function renderCard(ex, ei, total, active){
+  const stat = boot.stats[ex.name];
+  const doneN = ex.sets.filter(x => x.done).length;
+  const allDone = ex.sets.length > 0 && doneN === ex.sets.length;
+  const collapsed = allDone && !ex.open;
+  let h = '<div class="card' + (allDone ? ' done' : active ? ' active' : '') + '" id="c' + ei + '">' +
+          '<div class="ch"' + (allDone ? ' data-a="toggle" data-e="' + ei + '"' : '') + '>' +
+          '<div class="num">' + (allDone ? CHECK.replace('stroke-width="3"', 'stroke-width="3.2" width="18" height="18"') : (ei + 1)) + '</div>' +
+          '<div class="ttl"><div class="ex-name">' + esc(ex.name) + '</div>' +
+          (collapsed ? '<div class="summary">' + esc(ex.sets.map(x => x.w + '×' + x.r).join(' · ')) + (ex.sets.some(x => x.pr) ? ' · 🏆' : '') + '</div>' : '') +
+          '</div>';
+  h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
+  if (!collapsed){
+    h += '<div class="tools">' +
+         (ei > 0 ? '<button data-a="up" data-e="' + ei + '" aria-label="Flyt op">↑</button>' : '') +
+         (ei < total - 1 ? '<button data-a="down" data-e="' + ei + '" aria-label="Flyt ned">↓</button>' : '') +
+         '<button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
+  }
+  h += '</div>';
+  if (collapsed) return h + '</div>';
+
+  if (stat){
+    const w = stat.weeksSincePr;
+    const ago = w <= 0 ? 'denne uge' : w === 1 ? '1 uge siden' : w + ' uger siden';
+    h += '<div class="prline">PR <b>' + esc(fmtSets(stat.pr.sets)) + '</b><span class="ago">' + ago + '</span></div>';
+  } else {
+    h += '<div class="prline first"><b>Første gang</b></div>';
+  }
+  h += '<div class="sets">';
+  ex.sets.forEach((x, si) => {
+    const dis = x.done ? ' readonly' : '';
+    const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : '') + (justTicked === ei + '-' + si ? ' just' : '');
+    h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '"><div class="n">' + (si + 1) + '</div>' +
+         '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '"' + dis + '><span>kg</span></div>' +
+         '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '"' + dis + '><span>reps</span></div>' +
+         '<button class="tick" data-a="tick" data-e="' + ei + '" data-s="' + si + '">' + CHECK + '</button></div>';
+  });
+  h += '</div><div class="cf"><button class="small" data-a="addSet" data-e="' + ei + '">+ sæt</button>' +
+       '<button class="small" data-a="rmSet" data-e="' + ei + '">− sæt</button></div></div>';
+  return h;
+}
+
+function renderStats(){
+  const o = boot.overview;
+  if (!o) return '<div class="top"><div><h1>Oversigt</h1></div></div><div class="msg">Ingen data endnu</div>';
+  const t = o.totals;
+  let h = '<div class="top"><div><h1>Oversigt</h1><div class="sub">Opdateres når du åbner fanen</div></div></div>';
+  h += '<div class="tiles">' +
+       tile(fmtN(t.sets7), 'sæt de sidste 7 dage', true) + tile(t.sessions28, 'træningspas, 28 dage') +
+       tile(t.prs30, 'øvelser med PR, 30 dage', t.prs30 > 0) + tile(fmtN(t.volumeT) + ' t', 'løftet i alt') +
+       tile(t.sessions, 'træningspas i alt') + tile(t.sets, 'sæt i alt') + '</div>';
+
+  h += '<h2>Sæt pr. muskel · sidste 7 dage</h2><div class="panel">';
+  const max = Math.max(1, ...o.muscles.map(m => Math.max(m.week, m.target)));
+  o.muscles.forEach(m => {
+    const ratio = m.target ? m.week / m.target : (m.week ? 1 : 0);
+    const cls = m.target && ratio >= 1 ? 'hit' : ratio >= 0.5 ? 'mid' : '';
+    h += '<div class="mrow"><div class="nm">' + esc(m.name) + '</div><div class="mbar"><i class="' + cls + '" style="width:' + (m.week / max * 100) + '%"></i>' +
+         (m.target ? '<s style="left:calc(' + (m.target / max * 100) + '% - 1px)"></s>' : '') + '</div>' +
+         '<div class="val"><b>' + fmtN(m.week) + '</b> / ' + fmtN(m.target) + '</div></div>';
+  });
+  h += '<div class="legend">Stregen er programmets sæt/uge. Grøn = nået, gul = over halvvejs. Sekundære muskler tæller ½.</div></div>';
+
+  h += '<h2>Sæt pr. uge · 8 uger</h2><div class="panel"><div class="weeks">';
+  const wmax = Math.max(1, ...o.weeks);
+  o.weeks.forEach((v, i) => {
+    const lbl = i === 7 ? 'nu' : '-' + (7 - i);
+    h += '<div class="wk' + (i === 7 ? ' now' : '') + '"><div class="c">' + v + '</div><div class="b" style="height:' + (v / wmax * 100) + '%"></div><div class="x">' + lbl + '</div></div>';
+  });
+  h += '</div><div class="legend">Hver søjle er 7 dage. "nu" er de sidste 7 dage.</div></div>';
+
+  h += '<h2>Sæt i alt pr. muskel</h2><div class="panel alltime">';
+  const amax = Math.max(1, ...o.muscles.map(m => m.all));
+  o.muscles.slice().sort((a, b) => b.all - a.all).forEach(m => {
+    h += '<div class="mrow"><div class="nm">' + esc(m.name) + '</div><div class="mbar"><i class="hit" style="width:' + (m.all / amax * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></i></div>' +
+         '<div class="val"><b>' + fmtN(m.all) + '</b></div></div>';
+  });
+  return h + '</div>';
+}
+
+function swTotal(){ const w = st.sw; return w.before + (w.running ? Date.now() - w.start : 0); }
+function swLap(){ const w = st.sw; return w.lapBefore + (w.running ? Date.now() - w.lapStart : 0); }
+function renderBar(){
+  const bar = document.getElementById('bar');
+  if (st.tab !== 'train'){ bar.innerHTML = ''; return; }
+  const w = st.sw, fresh = !w.running && w.before === 0;
+  bar.innerHTML = '<div class="bar"><div class="bar-in">' +
+    '<div class="clock"><div class="l">Total</div><div class="v" id="tTotal">0:00</div></div>' +
+    '<div class="clock rest"><div class="l">Omgang ' + w.lap + '</div><div class="v" id="tRest">0:00</div></div>' +
+    (w.running
+      ? '<button data-a="swLap">Omgang</button><button class="stop sec" data-a="swToggle">Stop</button>'
+      : '<button class="sec" data-a="swReset"' + (fresh ? ' disabled' : '') + '>Nulstil</button><button class="go" data-a="swToggle">Start</button>') +
+    '</div></div>';
+  updateClocks();
+}
+function updateClocks(){
+  const a = document.getElementById('tTotal'), b = document.getElementById('tRest');
+  if (a) a.textContent = fmtClock(swTotal());
+  if (b) b.textContent = fmtClock(swLap());
+}
+
+function renderBody(){
+  const b = boot.body || { recent: [] };
+  let h = '<div class="top"><div><h1>Krop</h1><div class="sub">Før kl. 20 er standarddatoen i går</div></div></div>' +
+    '<div class="panel form"><label style="margin-top:0">Dato</label><input type="date" id="bDate" value="' + esc(b.defaultDate) + '">' +
+    '<div class="row"><div><label>Vægt (kg)</label><input id="bW" inputmode="decimal"></div>' +
+    '<div><label>Kalorier</label><input id="bK" inputmode="numeric"></div>' +
+    '<div><label>Protein (g)</label><input id="bP" inputmode="numeric"></div></div>' +
+    '<button class="primary" data-a="saveBody">Gem</button></div>';
+  h += '<h2>Seneste</h2><div class="panel"><table><tr><th>Dato</th><th>Vægt</th><th>Kcal</th><th>Protein</th></tr>';
+  (b.recent || []).forEach(r => {
+    h += '<tr><td>' + shortDate(r.date) + '</td><td>' + fmtN(r.weight) + '</td><td>' + fmtN(r.kcal) + '</td><td>' + fmtN(r.protein) + '</td></tr>';
+  });
+  return h + '</table></div>';
+}
+
+// ---------- add exercise ----------
+function openAdd(){
+  search = '';
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet">' +
+    '<div class="sheet-h"><input id="q" placeholder="Søg øvelse" autocomplete="off"><button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<div class="list" id="list"></div></div></div>';
+  renderList();
+  const q = document.getElementById('q');
+  q.addEventListener('input', () => { search = q.value; renderList(); });
+  setTimeout(() => q.focus(), 50);
+}
+function renderList(){
+  const s = search.trim().toLowerCase();
+  const items = boot.exercises.filter(e => !s || e.name.toLowerCase().includes(s) || e.muscle.toLowerCase().includes(s));
+  const exact = boot.exercises.some(e => e.name.toLowerCase() === s);
+  document.getElementById('list').innerHTML =
+    items.map(e => '<button data-a="pick" data-n="' + esc(e.name) + '">' + esc(e.name) + '<span>' + esc(e.muscle) + '</span></button>').join('') +
+    (exact ? '' : '<button class="new" data-a="newEx">+ Opret ' + (s ? '"' + esc(search.trim()) + '"' : 'ny øvelse') + '</button>');
+}
+function showNewForm(){
+  const q = document.getElementById('q'); if (q) q.style.display = 'none';
+  const opts = first => '<option value="">' + (first ? 'Vælg…' : 'Ingen') + '</option>' +
+    (boot.muscles || []).map(m => '<option>' + esc(m) + '</option>').join('');
+  document.getElementById('list').outerHTML =
+    '<div class="newform" id="list"><label style="margin-top:0">Navn</label><input id="nName" value="' + esc(search.trim()) + '">' +
+    '<label>Primær muskel</label><select id="nM1">' + opts(true) + '</select>' +
+    '<label>Sekundær muskel</label><select id="nM2">' + opts(false) + '</select>' +
+    '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
+    '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
+}
+function closeModal(){ document.getElementById('modal').innerHTML = ''; }
+
+// ---------- events ----------
+document.addEventListener('click', async ev => {
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
+  switch (a){
+    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); break;
+    case 'reload': loadBoot(); break;
+    case 'start': startSession(el.dataset.d); break;
+    case 'finish': openFinish(); break;
+    case 'finishNow': finishNow(); break;
+    case 'toggle': s.ex[ei].open = !s.ex[ei].open; save(); refresh([ei]); break;
+    case 'tick': tick(ei, si); break;
+    case 'addSet': {
+      const sets = s.ex[ei].sets, prev = sets[sets.length - 1];
+      sets.push({ w: prev ? prev.w : '', r: prev ? prev.r : '', ph: '', done: false, id: null, tw: false, pr: false });
+      s.ex[ei].open = true; save(); refresh([ei]); break;
+    }
+    case 'rmSet': {
+      const sets = s.ex[ei].sets;
+      for (let i = sets.length - 1; i >= 0; i--) if (!sets[i].done){ sets.splice(i, 1); break; }
+      save(); refresh([ei]); break;
+    }
+    case 'up': case 'down': {
+      const j = a === 'up' ? ei - 1 : ei + 1;
+      [s.ex[ei], s.ex[j]] = [s.ex[j], s.ex[ei]];
+      save(); render(); break;
+    }
+    case 'rm': {
+      const ex = s.ex[ei], logged = ex.sets.filter(x => x.done);
+      const txt = logged.length
+        ? 'Fjern ' + ex.name + '? ' + logged.length + ' logget sæt bliver også slettet fra Log.'
+        : 'Fjern ' + ex.name + ' fra dagens træning?';
+      document.getElementById('modal').innerHTML =
+        '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
+        '<h3>Fjern øvelse?</h3><div class="sub">' + esc(txt) + '</div>' +
+        '<button class="primary" data-a="rmYes" data-e="' + ei + '">Fjern</button>' +
+        '<button class="secondary" data-a="closeModal">Fortryd</button></div></div></div>';
+      break;
+    }
+    case 'rmYes': {
+      const ex = s.ex[ei]; if (!ex){ closeModal(); break; }
+      ex.sets.filter(x => x.done).forEach(x => x.id && enqueue({ type: 'del', id: x.id }));
+      s.ex.splice(ei, 1); closeModal(); save(); render(); flush(); break;
+    }
+    case 'swToggle': {
+      const w = st.sw, now = Date.now();
+      if (w.running){ w.before = swTotal(); w.lapBefore = swLap(); w.running = false; }
+      else { w.start = now; w.lapStart = now; w.running = true; requestWake(); }
+      if (navigator.vibrate) navigator.vibrate(20);
+      save(); renderBar(); break;
+    }
+    case 'swLap': {
+      const w = st.sw; w.lapBefore = 0; w.lapStart = Date.now(); w.lap++;
+      if (navigator.vibrate) navigator.vibrate(20);
+      save(); renderBar(); break;
+    }
+    case 'swReset':
+      st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
+      save(); renderBar(); break;
+    case 'openAdd': openAdd(); break;
+    case 'newEx': showNewForm(); break;
+    case 'saveEx': {
+      const data = { name: document.getElementById('nName').value, m1: document.getElementById('nM1').value,
+                     m2: document.getElementById('nM2').value, m3: document.getElementById('nM3').value };
+      if (!data.name.trim()){ toast('Skriv et navn'); break; }
+      if (!data.m1){ toast('Vælg en primær muskel'); break; }
+      el.disabled = true; el.textContent = 'Opretter…';
+      try {
+        const ex = await call('addExercise', data);
+        boot.exercises.push(ex); boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
+        if (s){ s.ex.push(makeEx(ex.name, null)); save(); }
+        closeModal(); render(); toast(ex.name + ' er oprettet');
+        if (s) window.scrollTo(0, document.body.scrollHeight);
+      } catch(e){
+        el.disabled = false; el.textContent = 'Opret og tilføj';
+        toast((e && e.message) ? e.message.replace(/^Error:\s*/, '') : 'Kunne ikke oprette – tjek forbindelsen');
+      }
+      break;
+    }
+    case 'closeModal': if (el.classList.contains('modal') && ev.target !== el) break; closeModal(); break;
+    case 'pick': {
+      const name = el.dataset.n, plan = findProgramEx(name);
+      s.ex.push(makeEx(name, plan ? { sets: plan.sets } : null));
+      closeModal(); save(); render();
+      window.scrollTo(0, document.body.scrollHeight); break;
+    }
+    case 'saveBody': {
+      const data = { date: document.getElementById('bDate').value, weight: document.getElementById('bW').value,
+                     kcal: document.getElementById('bK').value, protein: document.getElementById('bP').value };
+      if (!data.weight && !data.kcal && !data.protein){ toast('Udfyld mindst ét felt'); break; }
+      el.disabled = true; el.textContent = 'Gemmer…';
+      try {
+        const res = await call('saveBody', data);
+        boot.body.recent = res.recent; lsSet(LS_BOOT, boot); render(); toast('Gemt');
+      } catch(e){
+        el.disabled = false; el.textContent = 'Gem'; toast('Kunne ikke gemme – tjek forbindelsen');
+      }
+      break;
+    }
+  }
+});
+document.addEventListener('input', ev => {
+  const el = ev.target; if (!el.dataset || !el.dataset.in || !st.session) return;
+  const set = st.session.ex[+el.dataset.e].sets[+el.dataset.s];
+  if (el.dataset.in === 'w'){ set.w = el.value; set.tw = true; } else set.r = el.value;
+  el.classList.remove('need');
+  save();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible'){ updateClocks(); flush(); if (st.session || st.sw.running) requestWake(); }
+});
+window.addEventListener('online', flush);
+window.addEventListener('error', e => toast('Fejl: ' + (e.message || 'ukendt')));
+window.addEventListener('unhandledrejection', e => console.error(e.reason));
+// Tryk i et felt markerer tallet, så man bare kan skrive det nye
+document.addEventListener('focusin', e => {
+  const el = e.target; if (el.dataset && el.dataset.in && !el.readOnly) setTimeout(() => { try { el.select(); } catch(_){} }, 0);
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !isTyping()){ pendingRender = false; render(); } }, 200));
+// Enter i vægt -> hop til reps. Enter i reps -> log sættet
+document.addEventListener('keydown', e => {
+  const el = e.target; if (e.key !== 'Enter' || !el.dataset || !el.dataset.in) return;
+  e.preventDefault();
+  const ei = +el.dataset.e, si = +el.dataset.s;
+  if (el.dataset.in === 'w'){ const r = document.querySelector('[data-in="r"][data-e="' + ei + '"][data-s="' + si + '"]'); if (r) r.focus(); }
+  else tick(ei, si);
+});
+setInterval(updateClocks, 1000);
+
+if (!KEY){
+  document.getElementById('app').innerHTML = '<div class="msg">Åbn siden via dit personlige link (med ?k=…) én gang på denne enhed.</div>';
+} else { render(); loadBoot(); flush(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
