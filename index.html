@@ -148,6 +148,22 @@
   .wk .x{font-size:11px;color:var(--dim)}
   .alltime .mrow{grid-template-columns:110px 1fr 54px}
 
+  /* data */
+  .seg{display:flex;background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+  .seg button{flex:1;height:38px;border-radius:9px;font-weight:650;color:var(--muted)}
+  .seg button.on{background:var(--card3);color:var(--text)}
+  .search{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card2);padding:0 14px;margin-bottom:10px;font-size:16px}
+  .rows{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .rows button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:13px 14px;border-bottom:1px solid var(--line)}
+  .rows button:last-child{border-bottom:0}
+  .rows .t{font-weight:620}
+  .rows .s{color:var(--muted);font-size:13px;white-space:nowrap}
+  .dhead{font-size:13px;color:var(--muted);font-weight:650;margin:14px 4px 6px}
+  .danger{width:100%;height:46px;margin-top:8px;border-radius:14px;background:#3b1d1d;color:#fca5a5;font-weight:700}
+  .form2 label{display:block;font-size:13px;color:var(--muted);margin:12px 2px 5px}
+  .form2 input,.form2 select{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:0 12px;font-size:16px}
+  .form2 .g2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+
   /* sheet/modal */
   .modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;z-index:10}
   .sheet{background:var(--card);width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;max-height:88vh;display:flex;flex-direction:column;border-top:1px solid var(--line)}
@@ -182,6 +198,7 @@
   <button data-a="tab" data-t="train" id="navTrain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Træning</button>
   <button data-a="tab" data-t="stats" id="navStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Oversigt</button>
   <button data-a="tab" data-t="body" id="navBody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 20l2-9h6l2 9M12 4a2.5 2.5 0 110 5 2.5 2.5 0 010-5z"/></svg>Krop</button>
+  <button data-a="tab" data-t="data" id="navData"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Data</button>
 </div></nav>
 <div id="modal"></div>
 
@@ -203,6 +220,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
+let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', logRows = null, logMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
 const isTyping = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,select')); };
 
@@ -224,9 +242,9 @@ async function call(fn, ...args){
 }
 async function loadBoot(){
   try {
-    boot = await call('getBootstrap');
+    boot = await call('getBootstrap'); lastBoot = Date.now();
     lsSet(LS_BOOT, boot);
-    if (isTyping()) pendingRender = true; else render();
+    if (isTyping()) pendingRender = true; else if (st.tab === 'data') paintList(); else render();
   } catch(e){
     if (!boot) document.getElementById('app').innerHTML =
       '<div class="msg">Kunne ikke hente data.<br><br><button class="btn" data-a="reload">Prøv igen</button></div>';
@@ -396,9 +414,11 @@ function renderInner(){
   document.getElementById('navTrain').classList.toggle('on', st.tab === 'train');
   document.getElementById('navStats').classList.toggle('on', st.tab === 'stats');
   document.getElementById('navBody').classList.toggle('on', st.tab === 'body');
+  document.getElementById('navData').classList.toggle('on', st.tab === 'data');
   const app = document.getElementById('app');
   if (!boot){ app.innerHTML = '<div class="msg">Henter…</div>'; return; }
   if (st.tab === 'body') app.innerHTML = renderBody();
+  else if (st.tab === 'data') app.innerHTML = renderData();
   else if (st.tab === 'stats') app.innerHTML = renderStats();
   else app.innerHTML = st.session ? renderSession() : renderHome();
   justTicked = null;
@@ -572,8 +592,8 @@ function updateClocks(){
 
 function renderBody(){
   const b = boot.body || { recent: [] };
-  let h = '<div class="top"><div><h1>Krop</h1><div class="sub">Før kl. 20 er standarddatoen i går</div></div></div>' +
-    '<div class="panel form"><label style="margin-top:0">Dato</label><input type="date" id="bDate" value="' + esc(b.defaultDate) + '">' +
+  let h = '<div class="top"><div><h1>Krop</h1><div class="sub">Datoen er altid i dag – ret den, hvis du logger for en anden dag</div></div></div>' +
+    '<div class="panel form"><label style="margin-top:0">Dato</label><input type="date" id="bDate" value="' + dkToday() + '" max="' + dkToday() + '">' +
     '<div class="row"><div><label>Vægt (kg)</label><input id="bW" inputmode="decimal"></div>' +
     '<div><label>Kalorier</label><input id="bK" inputmode="numeric"></div>' +
     '<div><label>Protein (g)</label><input id="bP" inputmode="numeric"></div></div>' +
@@ -584,6 +604,104 @@ function renderBody(){
   });
   return h + '</table></div>';
 }
+
+// ---------- data (ret øvelser og log) ----------
+function renderData(){
+  let h = '<div class="top"><div><h1>Data</h1><div class="sub">Tryk på en række for at rette den</div></div></div>' +
+    '<div class="seg"><button class="' + (dataView === 'ex' ? 'on' : '') + '" data-a="dview" data-v="ex">Øvelser</button>' +
+    '<button class="' + (dataView === 'log' ? 'on' : '') + '" data-a="dview" data-v="log">Log</button></div>';
+  if (dataView === 'ex'){
+    h += '<input class="search" id="exQ" placeholder="Søg øvelse" autocomplete="off" value="' + esc(exQ) + '">';
+    h += '<div id="dlist">' + exListHtml() + '</div>';
+  } else {
+    h += '<input class="search" id="logQ" placeholder="Filtrér på øvelse" autocomplete="off" value="' + esc(logQ) + '">';
+    h += '<div id="dlist">' + logListHtml() + '</div>';
+  }
+  return h;
+}
+function exListHtml(){
+  const q = exQ.trim().toLowerCase();
+  const items = boot.exercises.filter(e => !q || e.name.toLowerCase().includes(q));
+  if (!items.length) return '<div class="msg">Ingen øvelser</div>';
+  return '<div class="rows">' + items.map(e =>
+    '<button data-a="editEx" data-n="' + esc(e.name) + '"><span class="t">' + esc(e.name) + '</span><span class="s">' +
+    esc([e.muscle, e.m2, e.m3].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</div>';
+}
+function logListHtml(){
+  if (!logRows) return '<div class="msg">Henter…</div>';
+  if (!logRows.length) return '<div class="msg">Ingen sæt fundet</div>';
+  let h = '', cur = null;
+  logRows.forEach((r, i) => {
+    if (r.date !== cur){
+      if (cur !== null) h += '</div>';
+      cur = r.date;
+      h += '<div class="dhead">' + esc(longDate(r.date)) + (r.workout ? ' · ' + esc(r.workout) : '') + '</div><div class="rows">';
+    }
+    h += '<button data-a="editLog" data-i="' + i + '"><span class="t">' + esc(r.exercise) + ' <span class="s">sæt ' + r.set + '</span></span>' +
+         '<span class="s">' + fmtN(r.weight) + ' kg × ' + fmtN(r.reps) + '</span></button>';
+  });
+  h += '</div>';
+  if (logMore) h += '<button class="add" data-a="logMore">' + (logBusy ? 'Henter…' : 'Vis flere') + '</button>';
+  return h;
+}
+function longDate(k){
+  if (!k) return '';
+  const d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)));
+  return new Intl.DateTimeFormat('da-DK', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+}
+const logFp = r => [r.date, r.exercise, r.set, r.weight, r.reps].join('|');
+async function loadLog(reset){
+  if (logBusy) return;
+  logBusy = true;
+  if (reset){ logRows = null; logMore = false; }
+  paintList();
+  try {
+    const res = await call('getLogPage', { offset: reset ? 0 : logRows.length, limit: 100, q: logQ });
+    logRows = (reset ? [] : logRows).concat(res.rows); logMore = res.more;
+  } catch(e){ if (!logRows) logRows = []; toast('Kunne ikke hente loggen – tjek forbindelsen'); }
+  logBusy = false; paintList();
+}
+function paintList(){
+  const el = document.getElementById('dlist');
+  if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : logListHtml();
+}
+function muscleSelect(id, val, allowEmpty){
+  return '<select id="' + id + '">' + (allowEmpty ? '<option value="">—</option>' : '') +
+    boot.muscles.map(m => '<option' + (m === val ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select>';
+}
+function openEditEx(name){
+  const e = boot.exercises.find(x => x.name === name); if (!e) return;
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin form2">' +
+    '<h3>Ret øvelse</h3><div class="sub">Skifter du navnet, ændres det også i Program og i hele loggen.</div>' +
+    '<label>Navn</label><input id="eName" value="' + esc(e.name) + '" autocomplete="off">' +
+    '<label>Primær muskel (tæller 1)</label>' + muscleSelect('eM1', e.muscle, false) +
+    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM2', e.m2 || '', true) +
+    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM3', e.m3 || '', true) +
+    '<button class="primary" data-a="saveExEdit" data-n="' + esc(e.name) + '">Gem</button>' +
+    '<button class="secondary" data-a="closeModal">Luk</button></div></div></div>';
+}
+function openEditLog(i){
+  const r = logRows[i]; if (!r) return;
+  const opts = boot.exercises.map(e => '<option' + (e.name === r.exercise ? ' selected' : '') + '>' + esc(e.name) + '</option>').join('');
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin form2">' +
+    '<h3>Ret sæt</h3>' +
+    '<label>Dato</label><input type="date" id="lDate" value="' + esc(r.date) + '">' +
+    '<label>Øvelse</label><select id="lEx">' + opts + '</select>' +
+    '<label>Træningsdag</label><input id="lWk" value="' + esc(r.workout) + '" autocomplete="off">' +
+    '<div class="g2"><div><label>Sæt nr.</label><input id="lSet" inputmode="numeric" value="' + r.set + '"></div>' +
+    '<div><label>Vægt (kg)</label><input id="lW" inputmode="decimal" value="' + fmtN(r.weight) + '"></div>' +
+    '<div><label>Reps</label><input id="lR" inputmode="numeric" value="' + fmtN(r.reps) + '"></div></div>' +
+    '<button class="primary" data-a="saveLog" data-i="' + i + '">Gem</button>' +
+    '<button class="danger" data-a="delLog" data-i="' + i + '">Slet sæt</button>' +
+    '<button class="secondary" data-a="closeModal">Luk</button></div></div></div>';
+}
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.id === 'exQ'){ exQ = el.value; paintList(); }
+  if (el.id === 'logQ'){ logQ = el.value; clearTimeout(logTimer); logTimer = setTimeout(() => loadLog(true), 450); }
+});
 
 // ---------- add exercise ----------
 function openAdd(){
@@ -623,7 +741,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
   switch (a){
-    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); break;
+    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); if (st.tab === 'data' && dataView === 'log' && !logRows) loadLog(true); break;
     case 'reload': loadBoot(); break;
     case 'start': startSession(el.dataset.d); break;
     case 'finish': openFinish(); break;
@@ -677,6 +795,50 @@ document.addEventListener('click', async ev => {
     case 'swReset':
       st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
       save(); renderBar(); break;
+    case 'dview': dataView = el.dataset.v; render(); if (dataView === 'log' && !logRows) loadLog(true); break;
+    case 'logMore': loadLog(false); break;
+    case 'editEx': openEditEx(el.dataset.n); break;
+    case 'editLog': openEditLog(+el.dataset.i); break;
+    case 'saveExEdit': {
+      const d = { old: el.dataset.n, name: document.getElementById('eName').value, m1: document.getElementById('eM1').value,
+                  m2: document.getElementById('eM2').value, m3: document.getElementById('eM3').value };
+      if (!d.name.trim()){ toast('Skriv et navn'); break; }
+      el.disabled = true; el.textContent = 'Gemmer…';
+      try {
+        const res = await call('updateExercise', d);
+        const e = boot.exercises.find(x => x.name === d.old);
+        if (e){ e.name = res.name; e.muscle = res.muscle; e.m2 = res.m2; e.m3 = res.m3; }
+        boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
+        closeModal(); render(); toast(res.renamed ? 'Gemt – navnet er rettet ' + res.renamed + ' steder' : 'Gemt');
+        if (logRows && res.name !== d.old) logRows = null;
+        loadBoot();
+      } catch(e){ el.disabled = false; el.textContent = 'Gem'; toast((e && e.message) || 'Kunne ikke gemme'); }
+      break;
+    }
+    case 'saveLog': {
+      const r = logRows[+el.dataset.i]; if (!r) break;
+      const d = { row: r.row, fp: logFp(r), date: document.getElementById('lDate').value, exercise: document.getElementById('lEx').value,
+                  workout: document.getElementById('lWk').value, set: document.getElementById('lSet').value,
+                  weight: parseN(document.getElementById('lW').value), reps: parseN(document.getElementById('lR').value) };
+      el.disabled = true; el.textContent = 'Gemmer…';
+      try {
+        await call('updateLogRow', d);
+        Object.assign(r, { date: d.date, exercise: d.exercise, workout: d.workout.trim(), set: Math.max(1, +d.set || 1), weight: d.weight, reps: d.reps });
+        closeModal(); paintList(); toast('Gemt'); loadBoot();
+      } catch(e){ el.disabled = false; el.textContent = 'Gem'; toast((e && e.message) || 'Kunne ikke gemme'); }
+      break;
+    }
+    case 'delLog': {
+      const i = +el.dataset.i, r = logRows[i]; if (!r) break;
+      if (!el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at slette'; break; }
+      el.disabled = true; el.textContent = 'Sletter…';
+      try {
+        await call('deleteLogRow', { row: r.row, fp: logFp(r) });
+        logRows.splice(i, 1); logRows.forEach(x => { if (x.row > r.row) x.row--; });
+        closeModal(); paintList(); toast('Slettet'); loadBoot();
+      } catch(e){ el.disabled = false; el.textContent = 'Slet sæt'; toast((e && e.message) || 'Kunne ikke slette'); }
+      break;
+    }
     case 'openAdd': openAdd(); break;
     case 'newEx': showNewForm(); break;
     case 'saveEx': {
@@ -727,7 +889,11 @@ document.addEventListener('input', ev => {
   save();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible'){ updateClocks(); flush(); if (st.session || st.sw.running) requestWake(); }
+  if (document.visibilityState === 'visible'){
+    updateClocks(); flush(); if (st.session || st.sw.running) requestWake();
+    if (!isTyping() && (st.tab === 'body' || st.tab === 'stats' || !st.session)) render();
+    if (Date.now() - lastBoot > 5 * 60 * 1000) loadBoot();
+  }
 });
 window.addEventListener('online', flush);
 window.addEventListener('error', e => toast('Fejl: ' + (e.message || 'ukendt')));
