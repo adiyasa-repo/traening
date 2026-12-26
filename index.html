@@ -31,7 +31,7 @@
   /* header */
   .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:2px 2px 14px}
   h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.01em}
-  h2{font-size:15px;margin:22px 4px 10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  h2{font-size:16px;margin:28px 2px 10px;color:var(--text);font-weight:680;letter-spacing:-.005em}
   .sub{color:var(--muted);font-size:13px;margin-top:4px}
   .btn{height:38px;padding:0 14px;border-radius:12px;background:var(--card2);font-size:14px;font-weight:650;display:inline-flex;align-items:center;gap:6px}
   .btn.ghost{background:transparent;border:1px solid var(--line)}
@@ -147,6 +147,24 @@
   .wk .c{font-size:12px;font-weight:700;color:var(--text)}
   .wk .x{font-size:11px;color:var(--dim)}
   .alltime .mrow{grid-template-columns:110px 1fr 54px}
+  .hero{padding:6px 2px 4px}
+  .hero-n{display:flex;align-items:baseline;gap:10px}
+  .hero-n b{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+  .hero-n span{font-size:20px;font-weight:650;color:var(--muted)}
+  .hero-sub{color:var(--muted);font-size:14.5px;margin-top:8px}
+  .wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:18px}
+  .wkstrip i{height:34px;border-radius:9px;background:var(--card2);border:1px solid var(--line)}
+  .wkstrip i.on{background:linear-gradient(180deg,var(--accent),var(--accent2));border-color:transparent}
+  .wkstrip i.today{outline:2px solid #eef1f5;outline-offset:2px}
+  .wkcap{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:8px}
+  .prs{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
+  .pr{display:grid;grid-template-columns:1fr auto 44px;gap:10px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
+  .pr:last-child{border-bottom:0}
+  .pr .nm{font-weight:620}
+  .pr .st{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+  .pr .dt{color:var(--dim);font-size:13px;text-align:right}
+  .empty{color:var(--muted);font-size:14px;padding:14px 0}
+  .totals{color:var(--dim);font-size:13px;text-align:center;margin:26px 0 6px}
   .frow{display:grid;grid-template-columns:96px 1fr 58px;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 0}
   .frow .nm{font-size:14px;font-weight:600}
   .frow .val{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
@@ -549,13 +567,20 @@ function renderStats(){
   const o = boot.overview;
   if (!o) return '<div class="top"><div><h1>Oversigt</h1></div></div><div class="msg">Ingen data endnu</div>';
   const t = o.totals;
-  let h = '<div class="top"><div><h1>Oversigt</h1><div class="sub">Opdateres når du åbner fanen</div></div></div>';
-  h += '<div class="tiles">' +
-       tile(fmtN(t.sets7), 'sæt de sidste 7 dage', true) + tile(t.sessions28, 'træningspas, 28 dage') +
-       tile(t.prs30, 'øvelser med PR, 30 dage', t.prs30 > 0) + tile(fmtN(t.volumeT) + ' t', 'løftet i alt') +
-       tile(t.sessions, 'træningspas i alt') + tile(t.sets, 'sæt i alt') + '</div>';
+  const n = x => Number(x || 0).toLocaleString('da-DK');
+  const d7 = t.days7 || [];
+  const trained = d7.filter(Boolean).length;
+  let h = '<div class="top"><div><h1>Oversigt</h1></div></div>';
+  h += '<section class="hero"><div class="hero-n"><b>' + n(t.sets7) + '</b><span>sæt</span></div>' +
+       '<div class="hero-sub">' + (trained === 1 ? '1 træningsdag' : trained + ' træningsdage') + ' og ' + fmtN(t.volume7T || 0) + ' t løftet de sidste 7 dage</div>' +
+       '<div class="wkstrip">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i class="' + (d7[i] ? 'on' : '') + (i === 6 ? ' today' : '') + '"></i>').join('') + '</div>' +
+       '<div class="wkcap"><span>For 6 dage siden</span><span>I dag</span></div></section>';
+  const prs = t.prList || [];
+  h += '<h2>Nye PR\'er de sidste 30 dage</h2><div class="prs">' + (prs.length ? prs.map(p =>
+         '<div class="pr"><span class="nm">' + esc(p.name) + '</span><span class="st">' + fmtN(p.w) + ' kg × ' + p.r + '</span><span class="dt">' + shortDate(p.date) + '</span></div>').join('')
+       : '<div class="empty">Ingen nye PR\'er endnu. Den næste dukker op her.</div>') + '</div>';
 
-  h += '<h2>Muskler · sidste 7 dage</h2><div class="panel">';
+  h += '<h2>Muskler de sidste 7 dage</h2><div class="panel">';
   o.muscles.forEach((m, mi) => {
     const days = m.days || [];
     h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div><div class="dots">' +
@@ -564,7 +589,7 @@ function renderStats(){
   });
   h += '<div class="legend">Et felt pr. dag, i dag yderst til højre. Tallet er sæt mod programmets mål. Tryk på en muskel for at se udviklingen.</div></div>';
 
-  h += '<h2>Styrke · 8 uger</h2><div class="panel">';
+  h += '<h2>Styrke over 8 uger</h2><div class="panel">';
   o.muscles.forEach((m, mi) => {
     const c = trendChange(m.strength);
     h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div>' + spark(m.strength) +
@@ -572,7 +597,7 @@ function renderStats(){
   });
   h += '<div class="legend">Bedste estimerede 1RM pr. øvelse holdt op mod øvelsens eget gennemsnit, samlet pr. muskel. Sekundære muskler tæller ½.</div></div>';
 
-  h += '<h2>Sæt pr. uge · 8 uger</h2><div class="panel"><div class="weeks">';
+  h += '<h2>Sæt pr. uge over 8 uger</h2><div class="panel"><div class="weeks">';
   const wmax = Math.max(1, ...o.weeks);
   o.weeks.forEach((v, i) => {
     const lbl = i === 7 ? 'nu' : '-' + (7 - i);
@@ -586,7 +611,8 @@ function renderStats(){
     h += '<div class="mrow"><div class="nm">' + esc(m.name) + '</div><div class="mbar"><i class="hit" style="width:' + (m.all / amax * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></i></div>' +
          '<div class="val"><b>' + fmtN(m.all) + '</b></div></div>';
   });
-  return h + '</div>';
+  h += '</div><div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
+  return h;
 }
 
 // ---------- små grafer ----------
