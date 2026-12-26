@@ -147,6 +147,20 @@
   .wk .c{font-size:12px;font-weight:700;color:var(--text)}
   .wk .x{font-size:11px;color:var(--dim)}
   .alltime .mrow{grid-template-columns:110px 1fr 54px}
+  .frow{display:grid;grid-template-columns:96px 1fr 58px;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 0}
+  .frow .nm{font-size:14px;font-weight:600}
+  .frow .val{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .frow .val b{color:var(--text)}
+  .dots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .dots i{height:12px;border-radius:4px;background:var(--card3)}
+  .dots i.on{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .spark{width:100%;height:26px;display:block}
+  .chg{font-size:13px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .chg.up{color:var(--text)} .chg.dn{color:var(--muted)} .chg.na{color:var(--dim);font-weight:500}
+  .chart{width:100%;height:170px;display:block}
+  .kpi{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+  .kpi b{font-size:26px;font-weight:780}
+  .kpi span{color:var(--muted);font-size:13px}
 
   /* data */
   .seg{display:flex;background:var(--card2);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
@@ -541,16 +555,22 @@ function renderStats(){
        tile(t.prs30, 'øvelser med PR, 30 dage', t.prs30 > 0) + tile(fmtN(t.volumeT) + ' t', 'løftet i alt') +
        tile(t.sessions, 'træningspas i alt') + tile(t.sets, 'sæt i alt') + '</div>';
 
-  h += '<h2>Sæt pr. muskel · sidste 7 dage</h2><div class="panel">';
-  const max = Math.max(1, ...o.muscles.map(m => Math.max(m.week, m.target)));
-  o.muscles.forEach(m => {
-    const ratio = m.target ? m.week / m.target : (m.week ? 1 : 0);
-    const cls = m.target && ratio >= 1 ? 'hit' : ratio >= 0.5 ? 'mid' : '';
-    h += '<div class="mrow"><div class="nm">' + esc(m.name) + '</div><div class="mbar"><i class="' + cls + '" style="width:' + (m.week / max * 100) + '%"></i>' +
-         (m.target ? '<s style="left:calc(' + (m.target / max * 100) + '% - 1px)"></s>' : '') + '</div>' +
-         '<div class="val"><b>' + fmtN(m.week) + '</b> / ' + fmtN(m.target) + '</div></div>';
+  h += '<h2>Muskler · sidste 7 dage</h2><div class="panel">';
+  o.muscles.forEach((m, mi) => {
+    const days = m.days || [];
+    h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div><div class="dots">' +
+         [0, 1, 2, 3, 4, 5, 6].map(i => '<i' + (days[i] > 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
+         '<div class="val"><b>' + fmtN(m.week) + '</b> / ' + fmtN(m.target) + '</div></button>';
   });
-  h += '<div class="legend">Stregen er programmets sæt/uge. Grøn = nået, gul = over halvvejs. Sekundære muskler tæller ½.</div></div>';
+  h += '<div class="legend">Et felt pr. dag, i dag yderst til højre. Tallet er sæt mod programmets mål. Tryk på en muskel for at se udviklingen.</div></div>';
+
+  h += '<h2>Styrke · 8 uger</h2><div class="panel">';
+  o.muscles.forEach((m, mi) => {
+    const c = trendChange(m.strength);
+    h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div>' + spark(m.strength) +
+         '<div class="chg ' + (c === null ? 'na' : c >= 0 ? 'up' : 'dn') + '">' + (c === null ? '—' : (c > 0 ? '+' : '') + fmtN(Math.round(c * 10) / 10) + ' %') + '</div></button>';
+  });
+  h += '<div class="legend">Bedste estimerede 1RM pr. øvelse holdt op mod øvelsens eget gennemsnit, samlet pr. muskel. Sekundære muskler tæller ½.</div></div>';
 
   h += '<h2>Sæt pr. uge · 8 uger</h2><div class="panel"><div class="weeks">';
   const wmax = Math.max(1, ...o.weeks);
@@ -567,6 +587,65 @@ function renderStats(){
          '<div class="val"><b>' + fmtN(m.all) + '</b></div></div>';
   });
   return h + '</div>';
+}
+
+// ---------- små grafer ----------
+function trendChange(a){
+  const v = (a || []).filter(x => x !== null && x !== undefined);
+  return v.length >= 2 ? v[v.length - 1] - v[0] : null;
+}
+// Linje gennem punkterne; tomme uger springes over (linjen brydes ikke unødigt)
+function spark(a){
+  const pts = (a || []).map((v, i) => [i, v]).filter(p => p[1] !== null && p[1] !== undefined);
+  if (pts.length < 2) return '<svg class="spark" viewBox="0 0 100 26"><line x1="0" y1="13" x2="100" y2="13" stroke="#253041" stroke-width="2" stroke-dasharray="3 4"/></svg>';
+  const lo = Math.min(...pts.map(p => p[1]), -1), hi = Math.max(...pts.map(p => p[1]), 1);
+  const X = i => 3 + i / 7 * 94, Y = v => 23 - (v - lo) / (hi - lo) * 20;
+  const d = pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  return '<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none">' +
+    '<line x1="0" y1="' + Y(0).toFixed(1) + '" x2="100" y2="' + Y(0).toFixed(1) + '" stroke="#253041" stroke-width="1"/>' +
+    '<path d="' + d + '" fill="none" stroke="#7aa7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+    '<path d="M' + X(last[0]).toFixed(1) + ' ' + Y(last[1]).toFixed(1) + 'h0" stroke="#eef1f5" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+}
+function openMuscle(mi){
+  const m = boot.overview.muscles[mi]; if (!m) return;
+  const wk = m.weeks || [], wmax = Math.max(1, ...wk);
+  let bars = '<div class="weeks">';
+  wk.forEach((v, i) => {
+    bars += '<div class="wk' + (i === 7 ? ' now' : '') + '"><div class="c">' + fmtN(v) + '</div><div class="b" style="height:' + (v / wmax * 100) + '%"></div><div class="x">' + (i === 7 ? 'nu' : '-' + (7 - i)) + '</div></div>';
+  });
+  bars += '</div>';
+  const c = trendChange(m.strength);
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
+    '<h3>' + esc(m.name) + '</h3><div class="sub">Sidste 8 uger · hver søjle er 7 dage</div>' +
+    '<h2 style="margin-top:16px">Sæt pr. uge</h2>' + bars +
+    '<h2>Styrke</h2>' + spark(m.strength).replace('class="spark"', 'class="spark" style="height:70px"') +
+    '<div class="legend">' + (c === null ? 'For lidt data endnu – en øvelse skal være lavet mindst to gange.' : (c > 0 ? '+' : '') + fmtN(Math.round(c * 10) / 10) + ' % fra første til seneste uge med data.') + '</div>' +
+    '<button class="secondary" data-a="closeModal">Luk</button></div></div></div>';
+}
+// Vægtgraf: punkter for hver vejning + glidende 7-dages snit
+function weightChart(series){
+  const s = (series || []).slice(-120);
+  if (s.length < 2) return '<div class="msg">Vej dig et par gange, så kommer grafen her.</div>';
+  const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
+  const t0 = t(s[0][0]), t1 = Math.max(t(s[s.length - 1][0]), t0 + 1);
+  const avg = s.map(p => { const tt = t(p[0]); const w = s.filter(q => t(q[0]) <= tt && t(q[0]) > tt - 7); return [tt, w.reduce((a, q) => a + q[1], 0) / w.length]; });
+  const ws = s.map(p => p[1]), lo = Math.floor(Math.min(...ws) - 0.5), hi = Math.ceil(Math.max(...ws) + 0.5);
+  const W = 320, H = 170, X = tt => 30 + (tt - t0) / (t1 - t0) * (W - 40), Y = v => 12 + (hi - v) / (hi - lo) * (H - 34);
+  let g = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">';
+  [lo, (lo + hi) / 2, hi].forEach(v => {
+    g += '<line x1="30" x2="' + (W - 10) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#1f2834"/>' +
+         '<text x="24" y="' + (Y(v) + 4).toFixed(1) + '" fill="#5d6878" font-size="10" text-anchor="end">' + fmtN(Math.round(v * 10) / 10) + '</text>';
+  });
+  s.forEach(p => { g += '<circle cx="' + X(t(p[0])).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="2.4" fill="#5d6878"/>'; });
+  g += '<path d="' + avg.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ') + '" fill="none" stroke="#7aa7ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  g += '<text x="30" y="' + (H - 4) + '" fill="#5d6878" font-size="10">' + shortDate(s[0][0]) + '</text>' +
+       '<text x="' + (W - 10) + '" y="' + (H - 4) + '" fill="#5d6878" font-size="10" text-anchor="end">' + shortDate(s[s.length - 1][0]) + '</text>';
+  const last = s[s.length - 1], prev = s.filter(p => t(p[0]) <= t(last[0]) - 28).pop();
+  const head = '<div class="kpi"><b>' + fmtN(last[1]) + ' kg</b><span>' + shortDate(last[0]) +
+    (prev ? ' · ' + (last[1] - prev[1] > 0 ? '+' : '') + fmtN(Math.round((last[1] - prev[1]) * 10) / 10) + ' kg siden ' + shortDate(prev[0]) : '') + '</span></div>';
+  return head + g + '</svg><div class="legend">Prikker er vejninger, linjen er gennemsnittet af de sidste 7 dage.</div>';
 }
 
 function swTotal(){ const w = st.sw; return w.before + (w.running ? Date.now() - w.start : 0); }
@@ -598,6 +677,7 @@ function renderBody(){
     '<div><label>Kalorier</label><input id="bK" inputmode="numeric"></div>' +
     '<div><label>Protein (g)</label><input id="bP" inputmode="numeric"></div></div>' +
     '<button class="primary" data-a="saveBody">Gem</button></div>';
+  h += '<h2>Vægt</h2><div class="panel">' + weightChart(b.series) + '</div>';
   h += '<h2>Seneste</h2><div class="panel"><table><tr><th>Dato</th><th>Vægt</th><th>Kcal</th><th>Protein</th></tr>';
   (b.recent || []).forEach(r => {
     h += '<tr><td>' + shortDate(r.date) + '</td><td>' + fmtN(r.weight) + '</td><td>' + fmtN(r.kcal) + '</td><td>' + fmtN(r.protein) + '</td></tr>';
@@ -839,6 +919,7 @@ document.addEventListener('click', async ev => {
       } catch(e){ el.disabled = false; el.textContent = 'Slet sæt'; toast((e && e.message) || 'Kunne ikke slette'); }
       break;
     }
+    case 'muscle': openMuscle(+el.dataset.m); break;
     case 'openAdd': openAdd(); break;
     case 'newEx': showNewForm(); break;
     case 'saveEx': {
