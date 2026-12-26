@@ -205,6 +205,13 @@
   .ib{width:36px;height:36px;border-radius:10px;background:var(--card2);color:var(--muted);font-size:15px;flex:0 0 auto}
   .ib:disabled{opacity:.3}
   .pexlist{min-height:10px}
+  .pmus{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px 12px;margin-bottom:14px}
+  .pmus .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+  .pmus .grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+  .pmus .r{display:grid;grid-template-columns:1fr 34px 26px;gap:4px;align-items:baseline;padding:4px 0;font-size:14px;border-bottom:1px solid var(--line)}
+  .pmus .r b{text-align:right;font-variant-numeric:tabular-nums}
+  .pmus .r span:last-child{text-align:right;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+  .pmus .r.zero{color:var(--dim)} .pmus .r.zero b{color:var(--dim)}
   .pex{display:grid;grid-template-columns:34px 1fr 58px 36px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);background:var(--card)}
   .pexlist .pex:first-child{border-top:0}
   .pex .nm{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
@@ -217,6 +224,9 @@
   .dragging{position:fixed;z-index:40;pointer-events:none;box-shadow:0 14px 34px -10px #000;border:1px solid var(--accent) !important;border-radius:12px;opacity:.96}
   .ph{border:2px dashed var(--line);border-radius:12px;margin:4px 0}
   body.isdragging{user-select:none;-webkit-user-select:none}
+  .ch .grip{margin-left:-8px;margin-right:-6px;flex:0 0 auto}
+  #sesscards.folded .card > :not(.ch){display:none}
+  #sesscards.folded .card{padding:10px 14px;margin-bottom:8px}
   #days.folded .pcols,#days.folded .pexlist,#days.folded .padd{display:none}
   #days.folded .pcard{padding:8px 12px;margin-bottom:8px}
   .padd{width:100%;height:40px;margin-top:8px;border-radius:11px;border:1px dashed var(--line);color:var(--muted);font-weight:600;font-size:14px}
@@ -531,7 +541,9 @@ function renderSession(){
           '<div style="display:flex;gap:6px"><button class="btn end" data-a="finish">Afslut</button></div></div>';
   h += progHtml();
   renderedActive = activeIdx;
+  h += '<div id="sesscards">';
   s.ex.forEach((ex, ei) => { h += renderCard(ex, ei, s.ex.length, ei === activeIdx); });
+  h += '</div>';
   h += '<button class="add" data-a="openAdd">+ Tilføj øvelse</button>';
   return h;
 }
@@ -565,17 +577,14 @@ function renderCard(ex, ei, total, active){
   const allDone = ex.sets.length > 0 && doneN === ex.sets.length;
   const collapsed = allDone && !ex.open;
   let h = '<div class="card' + (allDone ? ' done' : active ? ' active' : '') + '" id="c' + ei + '">' +
-          '<div class="ch"' + (allDone ? ' data-a="toggle" data-e="' + ei + '"' : '') + '>' +
+          '<div class="ch"' + (allDone ? ' data-a="toggle" data-e="' + ei + '"' : '') + '>' + '<span class="grip" data-grip="card" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
           '<div class="num">' + (allDone ? CHECK.replace('stroke-width="3"', 'stroke-width="3.2" width="18" height="18"') : (ei + 1)) + '</div>' +
           '<div class="ttl"><div class="ex-name">' + esc(ex.name) + '</div>' +
           (collapsed ? '<div class="summary">' + esc(ex.sets.map(x => x.w + '×' + x.r).join(' · ')) + (ex.sets.some(x => x.pr) ? ' · 🏆' : '') + '</div>' : '') +
           '</div>';
   h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
   if (!collapsed){
-    h += '<div class="tools">' +
-         (ei > 0 ? '<button data-a="up" data-e="' + ei + '" aria-label="Flyt op">↑</button>' : '') +
-         (ei < total - 1 ? '<button data-a="down" data-e="' + ei + '" aria-label="Flyt ned">↓</button>' : '') +
-         '<button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
+    h += '<div class="tools"><button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
   }
   h += '</div>';
   if (collapsed) return h + '</div>';
@@ -749,7 +758,7 @@ function renderData(){
     '<div class="seg"><button class="' + (dataView === 'ex' ? 'on' : '') + '" data-a="dview" data-v="ex">Øvelser</button>' +
     '<button class="' + (dataView === 'log' ? 'on' : '') + '" data-a="dview" data-v="log">Log</button>' +
     '<button class="' + (dataView === 'prog' ? 'on' : '') + '" data-a="dview" data-v="prog">Program</button></div>';
-  if (dataView === 'prog') return h + '<div id="dlist">' + progHtml() + '</div>';
+  if (dataView === 'prog') return h + '<div id="dlist">' + progListHtml() + '</div>';
   if (dataView === 'ex'){
     h += '<div class="toolbar"><input class="search" id="exQ" placeholder="Søg øvelse" autocomplete="off" value="' + esc(exQ) + '">' +
          '<button class="btn" data-a="newExData">+ Ny</button></div>';
@@ -889,7 +898,7 @@ async function loadLog(reset){
 }
 function paintList(){
   const el = document.getElementById('dlist');
-  if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : dataView === 'log' ? logListHtml() : progHtml();
+  if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : dataView === 'log' ? logListHtml() : progListHtml();
 }
 function muscleSelect(id, val, allowEmpty){
   return '<select id="' + id + '">' + (allowEmpty ? '<option value="">—</option>' : '') +
@@ -922,7 +931,7 @@ async function loadProgs(){
   progBusy = false; paintList();
 }
 const daySets = d => d.exercises.reduce((a, e) => a + (+e.sets || 0), 0);
-function progHtml(){
+function progListHtml(){
   if (draft) return draftHtml();
   if (!progs) return '<div class="msg">Henter…</div>';
   let h = '<div class="pbar"><div class="grow sub">Tryk på et program for at rette det</div><button class="btn" data-a="newProg">+ Nyt program</button></div>';
@@ -939,6 +948,7 @@ function draftHtml(){
     '<button class="btn" data-a="saveProg"' + (draftDirty || !d.oldName ? '' : ' disabled') + '>Gem</button></div>';
   h += '<div class="phead" style="margin-bottom:6px"><input data-pf="pname" value="' + esc(d.name) + '" placeholder="Programmets navn" autocomplete="off"></div>';
   h += '<div class="sub" style="margin:0 2px 14px">' + (isActive ? 'Det aktive program – det er det, Træning viser.' : d.oldName ? 'Ikke aktivt.' : 'Nyt program – gem det for at beholde det.') + '</div>';
+  h += '<div class="pmus" id="pmus">' + pmusHtml() + '</div>';
   h += '<div id="days">';
   d.days.forEach((day, di) => {
     h += '<div class="pcard" data-d="' + di + '"><div class="phead">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
@@ -963,6 +973,24 @@ function draftHtml(){
       (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>') + '</div>';
   }
   return h;
+}
+// Sæt og frekvens pr. muskel for udkastet – samme regel som arket: primær 1, sekundære ½
+function draftMuscles(){
+  const mm = {}; boot.exercises.forEach(e => { mm[e.name] = [e.muscle, e.m2, e.m3]; });
+  const sets = {}, days = {};
+  draft.days.forEach((d, di) => d.exercises.forEach(e => {
+    (mm[e.name] || []).forEach((m, i) => {
+      if (!m) return;
+      sets[m] = (sets[m] || 0) + (+e.sets || 0) * (i ? 0.5 : 1);
+      (days[m] = days[m] || {})[di] = 1;
+    });
+  }));
+  return boot.muscles.map(m => ({ name: m, sets: sets[m] || 0, freq: Object.keys(days[m] || {}).length }));
+}
+function pmusHtml(){
+  const rows = draftMuscles();
+  return '<div class="hd"><span>Pr. gennemløb af programmet</span><span>sæt · dage</span></div><div class="grid">' + rows.map(r =>
+    '<div class="r' + (r.sets ? '' : ' zero') + '"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '×</span></div>').join('') + '</div>';
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: JSON.parse(JSON.stringify(p.days)) };
@@ -998,7 +1026,7 @@ document.addEventListener('input', ev => {
   else if (f === 'dname') draft.days[di].name = el.value;
   else {
     const ex = draft.days[di].exercises[ei], v = el.value.trim();
-    if (f === 'sets') ex.sets = v === '' ? '' : parseInt(v, 10) || 0;
+    if (f === 'sets'){ ex.sets = v === '' ? '' : parseInt(v, 10) || 0; const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(); }
     if (f === 'rmin') ex.repMin = v === '' ? null : parseInt(v, 10);
     if (f === 'rmax') ex.repMax = v === '' ? null : parseInt(v, 10);
   }
@@ -1022,14 +1050,16 @@ function draftError(){
 // Hold fingeren på ⋮⋮ og træk. Øvelser kan flyttes mellem dage; dage kan byttes om.
 let drag = null;
 document.addEventListener('pointerdown', ev => {
-  const g = ev.target.closest('[data-grip]'); if (!g || !draft || drag) return;
-  const kind = g.dataset.grip, item = g.closest(kind === 'ex' ? '.pex' : '.pcard'); if (!item) return;
+  const g = ev.target.closest('[data-grip]'); if (!g || drag) return;
+  const kind = g.dataset.grip;
+  if (kind === 'card' ? !st.session : !draft) return;
+  const item = g.closest(kind === 'ex' ? '.pex' : kind === 'card' ? '.card' : '.pcard'); if (!item) return;
   ev.preventDefault();
   let r = item.getBoundingClientRect();
   const off = ev.clientY - r.top;
-  if (kind === 'day'){
-    // Fold dagene sammen, så de er nemme at bytte rundt på, og hold den valgte dag under fingeren
-    document.getElementById('days').classList.add('folded');
+  if (kind !== 'ex'){
+    // Fold dagene/kortene sammen, så de er nemme at bytte rundt på, og hold den valgte under fingeren
+    document.getElementById(kind === 'card' ? 'sesscards' : 'days').classList.add('folded');
     r = item.getBoundingClientRect();
     window.scrollBy(0, r.top - (ev.clientY - off));
     r = item.getBoundingClientRect();
@@ -1040,7 +1070,7 @@ document.addEventListener('pointerdown', ev => {
   Object.assign(item.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
   document.body.classList.add('isdragging');
   try { g.setPointerCapture(ev.pointerId); } catch(_){}
-  drag = { kind, item, ph, g, id: ev.pointerId, off: Math.min(off, r.height - 4), y: ev.clientY, from: [+item.dataset.d, kind === 'ex' ? +item.dataset.e : -1], raf: 0 };
+  drag = { kind, item, ph, g, id: ev.pointerId, off: Math.min(off, r.height - 4), y: ev.clientY, from: kind === 'card' ? [+item.id.slice(1), -1] : [+item.dataset.d, kind === 'ex' ? +item.dataset.e : -1], raf: 0 };
   if (navigator.vibrate) navigator.vibrate(12);
   dragMove(ev.clientY);
   drag.raf = requestAnimationFrame(dragScroll);
@@ -1052,8 +1082,8 @@ function dragMove(y){
   if (d.kind === 'ex'){
     const lists = [...document.querySelectorAll('.pexlist')];
     box = lists.find(l => { const r = l.closest('.pcard').getBoundingClientRect(); return y >= r.top && y <= r.bottom; }) || d.ph.parentNode;
-  } else box = document.getElementById('days');
-  const sel = d.kind === 'ex' ? '.pex' : '.pcard';
+  } else box = document.getElementById(d.kind === 'card' ? 'sesscards' : 'days');
+  const sel = d.kind === 'ex' ? '.pex' : d.kind === 'card' ? '.card' : '.pcard';
   const sibs = [...box.children].filter(c => c.matches(sel) && c !== d.item);
   const before = sibs.find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
   if (before){ if (d.ph.nextSibling !== before) box.insertBefore(d.ph, before); }
@@ -1071,9 +1101,14 @@ function dragEnd(ev){
   const d = drag; if (!d || (ev && ev.pointerId !== d.id)) return;
   drag = null; cancelAnimationFrame(d.raf);
   document.body.classList.remove('isdragging');
-  const daysEl = document.getElementById('days'); if (daysEl) daysEl.classList.remove('folded');
-  const box = d.ph.parentNode, sel = d.kind === 'ex' ? '.pex, .ph' : '.pcard, .ph';
+  ['days', 'sesscards'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('folded'); });
+  const box = d.ph.parentNode, sel = d.kind === 'ex' ? '.pex, .ph' : d.kind === 'card' ? '.card, .ph' : '.pcard, .ph';
   const idx = [...box.children].filter(c => c.matches(sel) && c !== d.item).indexOf(d.ph);
+  if (d.kind === 'card'){
+    const s = st.session, fi = d.from[0];
+    if (s && fi !== idx && idx >= 0){ const [ex] = s.ex.splice(fi, 1); s.ex.splice(idx, 0, ex); save(); }
+    render(); return;
+  }
   if (d.kind === 'ex'){
     const [fd, fe] = d.from, td = +box.dataset.d;
     const [ex] = draft.days[fd].exercises.splice(fe, 1);
@@ -1125,6 +1160,7 @@ function closeModal(){ document.getElementById('modal').innerHTML = ''; }
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
+  if (ev.target.closest('[data-grip]')) return;
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
   switch (a){
