@@ -222,7 +222,32 @@
   .xs:active{background:var(--card3);color:var(--text)}
   .dayrm{display:block;margin:10px auto 0;font-size:13px;color:var(--dim);padding:6px 10px}
   .dayrm.sure{color:#fca5a5}
-  .pmus .r.flash{background:#4f8cff22;border-radius:6px}
+  /* Sæt pr. muskel – felter øverst, smal række når man scroller */
+  .msent{height:1px;margin-top:-1px}
+  .pmus{position:sticky;top:0;z-index:6;margin:0 -14px 14px;padding:12px 14px 14px;background:var(--bg)}
+  .pmus .mhd{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 10px}
+  .pmus .mhd b{font-size:15px;font-weight:680}
+  .pmus .mhd span{font-size:12.5px;color:var(--dim)}
+  .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .mt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px 9px;transition:background .25s,border-color .25s}
+  .mt .mn{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mt .mv{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px}
+  .mt b{font-size:19px;font-weight:760;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.1}
+  .fq{display:flex;gap:3px}
+  .fq i{width:6px;height:6px;border-radius:50%;background:var(--card3)}
+  .fq i.on{background:var(--accent)}
+  .mt.zero b{color:var(--dim)} .mt.zero .mn{color:var(--dim)}
+  .mt.flash{background:#1b2a47;border-color:#3a5fa8}
+  .mt.flash b{animation:pop .35s ease}
+  .pmus .cap{font-size:12px;color:var(--dim);margin:10px 2px 0}
+  .pmus.stuck{padding:8px 14px;border-bottom:1px solid var(--line);box-shadow:0 10px 18px -14px #000}
+  .pmus.stuck .mhd,.pmus.stuck .cap{display:none}
+  .pmus.stuck .mgrid{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;scroll-behavior:smooth;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .pmus.stuck .mgrid::-webkit-scrollbar{display:none}
+  .pmus.stuck .mt{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px}
+  .pmus.stuck .mt .mn{font-size:12.5px}
+  .pmus.stuck .mt .mv{margin:0}
+  .pmus.stuck .mt b{font-size:15px}
   .ebar{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));background:#0c1118f2;border-top:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:5}
   .ebar-in{max-width:560px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
   .ebar .st{flex:1;min-width:0;font-size:13.5px;color:var(--muted);line-height:1.3}
@@ -231,13 +256,6 @@
   .ebar .btn{height:42px}
   .ebar .save{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
   .ebar .save:disabled{background:var(--card2);color:var(--dim)}
-  .pmus{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px 12px;margin-bottom:14px}
-  .pmus .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
-  .pmus .grid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
-  .pmus .r{display:grid;grid-template-columns:1fr 34px 26px;gap:4px;align-items:baseline;padding:4px 0;font-size:14px;border-bottom:1px solid var(--line)}
-  .pmus .r b{text-align:right;font-variant-numeric:tabular-nums}
-  .pmus .r span:last-child{text-align:right;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-  .pmus .r.zero{color:var(--dim)} .pmus .r.zero b{color:var(--dim)}
   .pex{display:grid;grid-template-columns:34px 1fr 96px 30px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);background:var(--card)}
   .pexlist .pex:first-child{border-top:0}
   .pex .nm{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
@@ -520,7 +538,7 @@ function renderInner(){
   const app = document.getElementById('app');
   if (!boot){ app.innerHTML = '<div class="msg">Henter…</div>'; return; }
   if (st.tab === 'body') app.innerHTML = renderBody();
-  else if (st.tab === 'data') app.innerHTML = renderData();
+  else if (st.tab === 'data'){ app.innerHTML = renderData(); if (draft && dataView === 'prog') attachStick(); }
   else if (st.tab === 'stats') app.innerHTML = renderStats();
   else app.innerHTML = st.session ? renderSession() : renderHome();
   justTicked = null;
@@ -925,6 +943,7 @@ async function loadLog(reset){
 function paintList(){
   const el = document.getElementById('dlist');
   if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : dataView === 'log' ? logListHtml() : progListHtml();
+  if (draft && dataView === 'prog') attachStick();
 }
 function muscleSelect(id, val, allowEmpty){
   return '<select id="' + id + '">' + (allowEmpty ? '<option value="">—</option>' : '') +
@@ -973,7 +992,7 @@ function draftHtml(){
   let h = '<div class="pbar"><button class="btn ghost" data-a="progBack">' + (draftDirty ? 'Kassér' : '‹ Programmer') + '</button><div class="grow"></div></div>';
   h += '<div class="phead" style="margin-bottom:6px"><input data-pf="pname" value="' + esc(d.name) + '" placeholder="Programmets navn" autocomplete="off"></div>';
   h += '<div class="sub" style="margin:0 2px 14px">' + (isActive ? 'Det aktive program – det er det, Træning viser.' : d.oldName ? 'Ikke aktivt.' : 'Nyt program – gem det for at beholde det.') + '</div>';
-  h += '<div class="pmus" id="pmus">' + pmusHtml() + '</div>';
+  h += '<div class="msent" id="msent"></div><div class="pmus" id="pmus">' + pmusHtml() + '</div>';
   h += '<div id="days">';
   d.days.forEach((day, di) => {
     const open = di === openDay, n = day.exercises.length;
@@ -1005,7 +1024,6 @@ function draftHtml(){
       (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>') + '</div>';
   }
   h += '<div class="ebar"><div class="ebar-in"><div class="st" id="ebarSt">' + ebarStatus() + '</div>' +
-       '<button class="btn" data-a="musSheet">Muskler</button>' +
        '<button class="btn save" data-a="saveProg"' + (draftDirty || !d.oldName ? '' : ' disabled') + '>Gem</button></div></div>';
   return h;
 }
@@ -1017,10 +1035,10 @@ function ebarStatus(diff){
 function showDiff(before){
   const after = draftMuscles(), parts = [], changed = [];
   after.forEach((m, i) => { const dv = m.sets - before[i].sets; if (dv){ parts.push(m.name + ' ' + (dv > 0 ? '+' : '−') + fmtN(Math.abs(dv))); changed.push(m.name); } });
-  const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(changed);
+  paintPmus(changed);
   const st = document.getElementById('ebarSt'); if (st) st.innerHTML = ebarStatus(parts.join(' · '));
   clearTimeout(diffTimer);
-  diffTimer = setTimeout(() => { const s = document.getElementById('ebarSt'); if (s && draft) s.innerHTML = ebarStatus(); const p = document.getElementById('pmus'); if (p && draft) p.innerHTML = pmusHtml(); }, 3500);
+  diffTimer = setTimeout(() => { const s = document.getElementById('ebarSt'); if (s && draft) s.innerHTML = ebarStatus(); if (draft) paintPmus(); }, 3500);
 }
 function markDirty(){
   if (draftDirty) return;
@@ -1042,9 +1060,34 @@ function draftMuscles(){
   return boot.muscles.map(m => ({ name: m, sets: sets[m] || 0, freq: Object.keys(days[m] || {}).length }));
 }
 function pmusHtml(flash){
-  const rows = draftMuscles(), fl = flash || [];
-  return '<div class="hd"><span>Pr. gennemløb af programmet</span><span>sæt · dage</span></div><div class="grid">' + rows.map(r =>
-    '<div class="r' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '×</span></div>').join('') + '</div>';
+  const rows = draftMuscles(), fl = flash || [], nd = draft.days.length;
+  const dots = f => nd > 7 ? '<span style="font-size:12px;color:var(--muted)">' + f + '×</span>'
+    : '<span class="fq" aria-label="' + f + ' af ' + nd + ' dage">' + Array.from({ length: nd }, (_, i) => '<i' + (i < f ? ' class="on"' : '') + '></i>').join('') + '</span>';
+  return '<div class="mhd"><b>Sæt pr. muskel</b><span>' + nd + (nd === 1 ? ' dag' : ' dage') + ' i programmet</span></div>' +
+    '<div class="mgrid">' + rows.map(r =>
+      '<div class="mt' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-m="' + esc(r.name) + '">' +
+      '<span class="mn">' + esc(r.name) + '</span><span class="mv"><b>' + fmtN(r.sets) + '</b>' + dots(r.freq) + '</span></div>').join('') + '</div>' +
+    '<div class="cap">Prikkerne viser, hvor mange af dagene musklen trænes. Sekundære muskler tæller et halvt sæt.</div>';
+}
+// Opdater feltet uden at miste "smal række"-tilstanden, og rul hen til den første muskel, der ændrede sig
+function paintPmus(flash){
+  const pm = document.getElementById('pmus'); if (!pm) return;
+  const g = pm.querySelector('.mgrid'), keep = g ? g.scrollLeft : 0;
+  pm.innerHTML = pmusHtml(flash);
+  const ng = pm.querySelector('.mgrid'); if (!ng) return;
+  ng.style.scrollBehavior = 'auto'; ng.scrollLeft = keep; ng.style.scrollBehavior = '';
+  if (flash && flash.length && pm.classList.contains('stuck')){
+    const t = ng.querySelector('.mt.flash'); if (t) ng.scrollTo({ left: t.offsetLeft - 14, behavior: 'smooth' });
+  }
+}
+let stickObs = null;
+function attachStick(){
+  if (stickObs){ stickObs.disconnect(); stickObs = null; }
+  const s = document.getElementById('msent'), pm = document.getElementById('pmus'); if (!s || !pm) return;
+  const set = stuck => pm.classList.toggle('stuck', stuck);
+  set(s.getBoundingClientRect().top < 0);
+  stickObs = new IntersectionObserver(es => es.forEach(e => set(!e.isIntersecting && e.boundingClientRect.top < 0)), { threshold: 0 });
+  stickObs.observe(s);
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: JSON.parse(JSON.stringify(p.days)) };
@@ -1386,11 +1429,6 @@ document.addEventListener('click', async ev => {
       const ds = document.getElementById('ds' + di), n = draft.days[di].exercises.length;
       if (ds) ds.textContent = n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(draft.days[di]) + ' sæt';
       markDirty(); showDiff(before);
-      break;
-    }
-    case 'musSheet': {
-      modal('<h3>Muskler</h3><div class="sub">' + esc(draft.name) + '</div><div class="pmus" style="margin-top:14px">' + pmusHtml() + '</div>' +
-            '<button class="secondary" data-a="closeModal">Luk</button>');
       break;
     }
     case 'dayRm': {
