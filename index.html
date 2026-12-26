@@ -197,6 +197,25 @@
   .toolbar{display:flex;gap:8px;margin-bottom:10px}
   .toolbar .search{margin-bottom:0;flex:1}
   .toolbar .btn{height:46px;white-space:nowrap}
+  .progpick{display:inline-flex;align-items:center;gap:6px;margin-top:8px;height:34px;padding:0 12px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:14px;font-weight:650}
+  .progpick svg{width:14px;height:14px;color:var(--muted)}
+  .pcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+  .phead{display:flex;gap:6px;align-items:center}
+  .phead input{flex:1;min-width:0;height:44px;border-radius:11px;border:1px solid var(--line);background:var(--card2);padding:0 12px;font-weight:700;font-size:16px}
+  .ib{width:36px;height:36px;border-radius:10px;background:var(--card2);color:var(--muted);font-size:15px;flex:0 0 auto}
+  .ib:disabled{opacity:.3}
+  .pex{display:grid;grid-template-columns:1fr 46px 46px 46px auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .pex:first-of-type{border-top:0}
+  .pex .nm{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+  .pex input{width:100%;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card2);text-align:center;font-size:15px;font-weight:650;padding:0}
+  .pex .acts{display:flex;gap:4px}
+  .pex .acts .ib{width:30px;height:30px;font-size:13px}
+  .pcols{display:grid;grid-template-columns:1fr 46px 46px 46px auto;gap:6px;font-size:11.5px;color:var(--dim);margin-top:10px}
+  .pcols span{text-align:center} .pcols span:first-child{text-align:left}
+  .padd{width:100%;height:40px;margin-top:8px;border-radius:11px;border:1px dashed var(--line);color:var(--muted);font-weight:600;font-size:14px}
+  .pbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .pbar .grow{flex:1}
+  .tag{font-size:12px;font-weight:700;color:var(--accent);margin-left:8px}
   .dhead{font-size:13px;color:var(--muted);font-weight:650;margin:14px 4px 6px}
   .danger{width:100%;height:46px;margin-top:8px;border-radius:14px;background:#3b1d1d;color:#fca5a5;font-weight:700}
   .form2 label{display:block;font-size:13px;color:var(--muted);margin:12px 2px 5px}
@@ -259,6 +278,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
+let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
 const isTyping = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,select')); };
@@ -477,7 +497,11 @@ function renderHome(){
   // Næste dag = den der er længst siden
   let nextName = null, nextAgo = -1;
   boot.days.forEach(d => { const a = daysAgo(boot.lastByWorkout[d.name]); const v = a == null ? 9999 : a; if (v > nextAgo){ nextAgo = v; nextName = d.name; } });
-  let h = '<div class="top"><div><h1>Træning</h1>' + syncHtml() + '</div></div>';
+  const ps = boot.programs || {};
+  let h = '<div class="top"><div><h1>Træning</h1>' + syncHtml() +
+    (ps.active ? '<button class="progpick" data-a="pickProg">' + esc(ps.active) +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '') +
+    '</div></div>';
   boot.days.forEach(d => {
     const sets = d.exercises.reduce((a, e) => a + e.sets, 0);
     const last = boot.lastByWorkout[d.name];
@@ -716,7 +740,9 @@ function renderBody(){
 function renderData(){
   let h = '<div class="top"><div><h1>Data</h1><div class="sub">Tryk på en række for at rette den</div></div></div>' +
     '<div class="seg"><button class="' + (dataView === 'ex' ? 'on' : '') + '" data-a="dview" data-v="ex">Øvelser</button>' +
-    '<button class="' + (dataView === 'log' ? 'on' : '') + '" data-a="dview" data-v="log">Log</button></div>';
+    '<button class="' + (dataView === 'log' ? 'on' : '') + '" data-a="dview" data-v="log">Log</button>' +
+    '<button class="' + (dataView === 'prog' ? 'on' : '') + '" data-a="dview" data-v="prog">Program</button></div>';
+  if (dataView === 'prog') return h + '<div id="dlist">' + progHtml() + '</div>';
   if (dataView === 'ex'){
     h += '<div class="toolbar"><input class="search" id="exQ" placeholder="Søg øvelse" autocomplete="off" value="' + esc(exQ) + '">' +
          '<button class="btn" data-a="newExData">+ Ny</button></div>';
@@ -856,7 +882,7 @@ async function loadLog(reset){
 }
 function paintList(){
   const el = document.getElementById('dlist');
-  if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : logListHtml();
+  if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : dataView === 'log' ? logListHtml() : progHtml();
 }
 function muscleSelect(id, val, allowEmpty){
   return '<select id="' + id + '">' + (allowEmpty ? '<option value="">—</option>' : '') +
@@ -879,6 +905,113 @@ document.addEventListener('input', ev => {
   if (el.id === 'exQ'){ exQ = el.value; paintList(); }
   if (el.id === 'logQ'){ logQ = el.value; clearTimeout(logTimer); logTimer = setTimeout(() => loadLog(true), 450); }
 });
+
+// ---------- programmer ----------
+async function loadProgs(){
+  if (progBusy) return;
+  progBusy = true; paintList();
+  try { const r = await call('getPrograms'); progs = r.programs; progActive = r.active; }
+  catch(e){ toast('Kunne ikke hente programmerne – tjek forbindelsen'); if (!progs) progs = []; }
+  progBusy = false; paintList();
+}
+const daySets = d => d.exercises.reduce((a, e) => a + (+e.sets || 0), 0);
+function progHtml(){
+  if (draft) return draftHtml();
+  if (!progs) return '<div class="msg">Henter…</div>';
+  let h = '<div class="pbar"><div class="grow sub">Tryk på et program for at rette det</div><button class="btn" data-a="newProg">+ Nyt program</button></div>';
+  if (!progs.length) return h + '<div class="msg">Ingen programmer endnu</div>';
+  h += '<div class="rows">' + progs.map((p, i) =>
+    '<button class="sess" data-a="editProg" data-i="' + i + '"><span><span class="t">' + esc(p.name) + (p.name === progActive ? '<span class="tag">Aktivt</span>' : '') + '</span>' +
+    '<span class="w">' + esc(p.days.map(d => d.name).join(', ') || 'Ingen dage') + '</span></span>' +
+    '<span class="s">' + p.days.length + (p.days.length === 1 ? ' dag' : ' dage') + '</span></button>').join('') + '</div>';
+  return h;
+}
+function draftHtml(){
+  const d = draft, isActive = d.oldName && d.oldName === progActive;
+  let h = '<div class="pbar"><button class="btn ghost" data-a="progBack">' + (draftDirty ? 'Kassér' : '‹ Programmer') + '</button><div class="grow"></div>' +
+    '<button class="btn" data-a="saveProg"' + (draftDirty || !d.oldName ? '' : ' disabled') + '>Gem</button></div>';
+  h += '<div class="phead" style="margin-bottom:6px"><input data-pf="pname" value="' + esc(d.name) + '" placeholder="Programmets navn" autocomplete="off"></div>';
+  h += '<div class="sub" style="margin:0 2px 14px">' + (isActive ? 'Det aktive program – det er det, Træning viser.' : d.oldName ? 'Ikke aktivt.' : 'Nyt program – gem det for at beholde det.') + '</div>';
+  d.days.forEach((day, di) => {
+    h += '<div class="pcard"><div class="phead"><input data-pf="dname" data-d="' + di + '" value="' + esc(day.name) + '" placeholder="Dagens navn" autocomplete="off">' +
+      '<button class="ib" data-a="dayUp" data-d="' + di + '"' + (di ? '' : ' disabled') + ' aria-label="Flyt dag op">↑</button>' +
+      '<button class="ib" data-a="dayDown" data-d="' + di + '"' + (di < d.days.length - 1 ? '' : ' disabled') + ' aria-label="Flyt dag ned">↓</button>' +
+      '<button class="ib" data-a="dayRm" data-d="' + di + '" aria-label="Fjern dag">✕</button></div>';
+    if (day.exercises.length) h += '<div class="pcols"><span>Øvelse</span><span>Sæt</span><span>Min</span><span>Max</span><span style="width:98px"></span></div>';
+    day.exercises.forEach((e, ei) => {
+      h += '<div class="pex"><div class="nm">' + esc(e.name) + '</div>' +
+        '<input inputmode="numeric" data-pf="sets" data-d="' + di + '" data-e="' + ei + '" value="' + esc(e.sets) + '" aria-label="Sæt">' +
+        '<input inputmode="numeric" data-pf="rmin" data-d="' + di + '" data-e="' + ei + '" value="' + esc(e.repMin == null ? '' : e.repMin) + '" aria-label="Reps min">' +
+        '<input inputmode="numeric" data-pf="rmax" data-d="' + di + '" data-e="' + ei + '" value="' + esc(e.repMax == null ? '' : e.repMax) + '" aria-label="Reps max">' +
+        '<div class="acts"><button class="ib" data-a="exUp" data-d="' + di + '" data-e="' + ei + '"' + (ei ? '' : ' disabled') + ' aria-label="Flyt op">↑</button>' +
+        '<button class="ib" data-a="exDown" data-d="' + di + '" data-e="' + ei + '"' + (ei < day.exercises.length - 1 ? '' : ' disabled') + ' aria-label="Flyt ned">↓</button>' +
+        '<button class="ib" data-a="exRm" data-d="' + di + '" data-e="' + ei + '" aria-label="Fjern">✕</button></div></div>';
+    });
+    h += '<button class="padd" data-a="exAddP" data-d="' + di + '">+ Tilføj øvelse</button></div>';
+  });
+  h += '<button class="add" data-a="dayAdd">+ Tilføj dag</button>';
+  if (d.oldName){
+    h += '<div style="margin-top:22px">' +
+      (isActive ? '' : '<button class="primary" data-a="activateProg">Brug dette program</button>') +
+      '<button class="secondary" data-a="copyProg">Lav en kopi</button>' +
+      (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>') + '</div>';
+  }
+  return h;
+}
+function openDraft(p, asNew){
+  draft = { oldName: asNew ? null : p.name, name: p.name, days: JSON.parse(JSON.stringify(p.days)) };
+  draftDirty = !!asNew; paintList(); window.scrollTo(0, 0);
+}
+function dirty(){ if (!draftDirty){ draftDirty = true; paintList(); } }
+function uniqueName(base){
+  let n = base, i = 2;
+  while ((progs || []).some(p => p.name.toLowerCase() === n.toLowerCase())) n = base + ' ' + i++;
+  return n;
+}
+function openProgPicker(){
+  const ps = boot.programs || { names: [] };
+  modal('<h3>Vælg program</h3><div class="sub">Træning viser dagene fra det program, du vælger.</div><div class="rows" style="margin-top:14px">' +
+    ps.names.map(n => '<button data-a="setProg" data-n="' + esc(n) + '"><span class="t">' + esc(n) + '</span><span class="s">' + (n === ps.active ? 'Aktivt' : '') + '</span></button>').join('') +
+    '</div><button class="secondary" data-a="goProgs">Rediger programmer</button><button class="secondary" data-a="closeModal">Luk</button>');
+}
+function openExPickerP(di){
+  modal('<h3>Tilføj øvelse</h3><input class="search" id="pq" placeholder="Søg øvelse" autocomplete="off" style="margin-top:12px">' +
+    '<div class="rows" id="plist"></div><button class="secondary" data-a="closeModal">Luk</button>');
+  const draw = () => {
+    const q = document.getElementById('pq').value.trim().toLowerCase();
+    document.getElementById('plist').innerHTML = boot.exercises.filter(e => !q || e.name.toLowerCase().includes(q)).slice(0, 60).map(e =>
+      '<button data-a="exPickP" data-d="' + di + '" data-n="' + esc(e.name) + '"><span class="t">' + esc(e.name) + '</span><span class="s">' + esc(e.muscle) + '</span></button>').join('') ||
+      '<div class="msg">Ingen øvelser – opret den under Øvelser</div>';
+  };
+  document.getElementById('pq').addEventListener('input', draw); draw();
+}
+document.addEventListener('input', ev => {
+  const el = ev.target, f = el.dataset && el.dataset.pf; if (!f || !draft) return;
+  const di = +el.dataset.d, ei = +el.dataset.e;
+  if (f === 'pname') draft.name = el.value;
+  else if (f === 'dname') draft.days[di].name = el.value;
+  else {
+    const ex = draft.days[di].exercises[ei], v = el.value.trim();
+    if (f === 'sets') ex.sets = v === '' ? '' : parseInt(v, 10) || 0;
+    if (f === 'rmin') ex.repMin = v === '' ? null : parseInt(v, 10);
+    if (f === 'rmax') ex.repMax = v === '' ? null : parseInt(v, 10);
+  }
+  if (!draftDirty){ draftDirty = true; const b = document.querySelector('[data-a="saveProg"]'); if (b) b.disabled = false;
+    const k = document.querySelector('[data-a="progBack"]'); if (k) k.textContent = 'Kassér'; }
+});
+function draftError(){
+  if (!draft.name.trim()) return 'Giv programmet et navn';
+  const seen = {};
+  for (const d of draft.days){
+    if (!d.name.trim()) return 'En dag mangler et navn';
+    const k = d.name.trim().toLowerCase(); if (seen[k]) return 'To dage hedder "' + d.name.trim() + '"'; seen[k] = 1;
+    for (const e of d.exercises){
+      if (!(e.sets >= 1 && e.sets <= 20)) return 'Sæt for ' + e.name + ' skal være 1–20';
+      if (e.repMin != null && e.repMax != null && e.repMin > e.repMax) return 'Reps min er større end max for ' + e.name;
+    }
+  }
+  return '';
+}
 
 // ---------- add exercise ----------
 function openAdd(){
@@ -918,7 +1051,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
   switch (a){
-    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); break;
+    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); if (st.tab === 'data' && dataView === 'prog' && !progs) loadProgs(); break;
     case 'reload': loadBoot(); break;
     case 'start': startSession(el.dataset.d); break;
     case 'finish': openFinish(); break;
@@ -972,7 +1105,7 @@ document.addEventListener('click', async ev => {
     case 'swReset':
       st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
       save(); renderBar(); break;
-    case 'dview': dataView = el.dataset.v; render(); if (dataView === 'log' && !sess) loadLog(true); break;
+    case 'dview': if (draft && draftDirty && el.dataset.v !== 'prog'){ toast('Gem eller kassér programmet først'); break; } dataView = el.dataset.v; render(); if (dataView === 'log' && !sess) loadLog(true); if (dataView === 'prog' && !progs) loadProgs(); break;
     case 'logMore': loadLog(false); break;
     case 'editEx': openEditEx(el.dataset.n); break;
     case 'saveExEdit': {
@@ -1044,6 +1177,78 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'muscle': openMuscle(+el.dataset.m); break;
+    case 'pickProg': openProgPicker(); break;
+    case 'goProgs': closeModal(); st.tab = 'data'; dataView = 'prog'; save(); render(); window.scrollTo(0, 0); if (!progs) loadProgs(); break;
+    case 'setProg': {
+      const n = el.dataset.n; if (n === (boot.programs || {}).active){ closeModal(); break; }
+      await busy(el, 'Skifter…', async () => {
+        await call('setActiveProgram', n);
+        boot.programs.active = n; progActive = n; closeModal(); toast('Træning bruger nu ' + n);
+        await loadBoot(); if (progs) loadProgs();
+      });
+      break;
+    }
+    case 'newProg':
+      openDraft({ name: uniqueName('Nyt program'), days: [{ name: 'Dag 1', exercises: [] }] }, true); break;
+    case 'editProg': openDraft(progs[+el.dataset.i], false); break;
+    case 'copyProg': openDraft({ name: uniqueName(draft.name + ' (kopi)'), days: draft.days }, true); toast('Kopi lavet – husk at gemme'); break;
+    case 'progBack':
+      if (draftDirty && !el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at kassere'; break; }
+      draft = null; draftDirty = false; paintList(); window.scrollTo(0, 0); break;
+    case 'dayAdd': draft.days.push({ name: 'Dag ' + (draft.days.length + 1), exercises: [] }); draftDirty = true; paintList(); break;
+    case 'dayRm': {
+      const di = +el.dataset.d, day = draft.days[di];
+      if (day.exercises.length && !el.dataset.sure){ el.dataset.sure = '1'; toast('Tryk ✕ igen for at fjerne ' + (day.name || 'dagen')); break; }
+      draft.days.splice(di, 1); draftDirty = true; paintList(); break;
+    }
+    case 'dayUp': case 'dayDown': {
+      const di = +el.dataset.d, to = a === 'dayUp' ? di - 1 : di + 1;
+      if (to < 0 || to >= draft.days.length) break;
+      [draft.days[di], draft.days[to]] = [draft.days[to], draft.days[di]]; draftDirty = true; paintList(); break;
+    }
+    case 'exUp': case 'exDown': {
+      const list = draft.days[+el.dataset.d].exercises, ei = +el.dataset.e, to = a === 'exUp' ? ei - 1 : ei + 1;
+      if (to < 0 || to >= list.length) break;
+      [list[ei], list[to]] = [list[to], list[ei]]; draftDirty = true; paintList(); break;
+    }
+    case 'exRm': draft.days[+el.dataset.d].exercises.splice(+el.dataset.e, 1); draftDirty = true; paintList(); break;
+    case 'exAddP': openExPickerP(+el.dataset.d); break;
+    case 'exPickP': {
+      const di = +el.dataset.d, prev = draft.days[di].exercises.slice(-1)[0];
+      draft.days[di].exercises.push({ name: el.dataset.n, sets: prev ? prev.sets : 2, repMin: prev ? prev.repMin : 5, repMax: prev ? prev.repMax : 10 });
+      draftDirty = true; closeModal(); paintList(); break;
+    }
+    case 'saveProg': {
+      const err = draftError(); if (err){ toast(err); break; }
+      const payload = { oldName: draft.oldName, name: draft.name.trim(),
+        days: draft.days.map(d => ({ name: d.name.trim(), exercises: d.exercises.map(e => ({ name: e.name, sets: e.sets, repMin: e.repMin, repMax: e.repMax })) })) };
+      await busy(el, 'Gemmer…', async () => {
+        const r = await call('saveProgram', payload);
+        progs = r.programs; progActive = r.active;
+        const p = progs.find(x => x.name === payload.name);
+        draft = null; draftDirty = false; if (p) openDraft(p, false); else paintList();
+        toast('Programmet er gemt'); if (r.active === payload.name) loadBoot();
+      });
+      break;
+    }
+    case 'activateProg': {
+      if (draftDirty){ toast('Gem ændringerne først'); break; }
+      const n = draft.oldName;
+      await busy(el, 'Skifter…', async () => {
+        await call('setActiveProgram', n); progActive = n; if (boot.programs) boot.programs.active = n;
+        paintList(); toast('Træning bruger nu ' + n); loadBoot();
+      });
+      break;
+    }
+    case 'delProg': {
+      if (!el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at slette ' + draft.oldName; break; }
+      const n = draft.oldName;
+      await busy(el, 'Sletter…', async () => {
+        const r = await call('deleteProgram', n); progs = r.programs; progActive = r.active;
+        draft = null; draftDirty = false; paintList(); toast(n + ' er slettet'); loadBoot();
+      });
+      break;
+    }
     case 'openAdd': openAdd(); break;
     case 'newEx': showNewForm(); break;
     case 'saveEx': {
