@@ -1,5 +1,5 @@
 // Netværk først, gemt kopi hvis der ikke er forbindelse. Kald til Google (data) går altid udenom.
-const C = 'traening-v5';
+const C = 'traening-v6';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

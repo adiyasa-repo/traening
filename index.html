@@ -612,13 +612,7 @@ function renderStats(){
   });
   h += '</div><div class="legend">Hver søjle er 7 dage. "nu" er de sidste 7 dage.</div></div>';
 
-  h += '<h2>Sæt i alt pr. muskel</h2><div class="panel alltime">';
-  const amax = Math.max(1, ...o.muscles.map(m => m.all));
-  o.muscles.slice().sort((a, b) => b.all - a.all).forEach(m => {
-    h += '<div class="mrow"><div class="nm">' + esc(m.name) + '</div><div class="mbar"><i class="hit" style="width:' + (m.all / amax * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></i></div>' +
-         '<div class="val"><b>' + fmtN(m.all) + '</b></div></div>';
-  });
-  h += '</div><div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
+  h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
   return h;
 }
 
