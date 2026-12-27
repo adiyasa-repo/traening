@@ -209,11 +209,15 @@
   .dayhd{display:grid;grid-template-columns:34px 1fr auto 22px;gap:8px;align-items:center;width:100%;text-align:left;padding:10px 12px 10px 6px;min-height:60px}
   .dayhd .dn{font-weight:720;font-size:16.5px;overflow-wrap:anywhere}
   .dayhd .ds{font-size:13px;color:var(--muted);white-space:nowrap}
+  .dayhd{cursor:pointer}
+  .pcard.open .dayhd{grid-template-columns:34px 1fr auto;cursor:default}
+  .dnin{width:100%;min-width:0;height:40px;margin:-4px 0;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit;font-weight:720;font-size:16.5px}
+  .dnin:focus{outline:none;border-color:var(--accent)}
+  .dsbtn{display:flex;align-items:center;gap:8px;padding:6px 0 6px 4px;color:var(--muted)}
   .dayhd .chev{width:18px;height:18px;color:var(--dim);transition:transform .2s}
   .pcard.open .dayhd .chev{transform:rotate(180deg)}
   .pcard.droptarget{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
   .daybody{padding:0 12px 12px}
-  .dname{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:0 12px;font-weight:650;font-size:15px;margin-bottom:4px}
   .stepper{display:grid;grid-template-columns:32px 30px 32px;align-items:center;justify-items:center;height:38px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
   .stepper button{width:32px;height:36px;font-size:19px;font-weight:600;color:var(--muted)}
   .stepper button:disabled{opacity:.25}
@@ -244,6 +248,7 @@
   .mchip{flex:0 0 auto;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 11px;white-space:nowrap;transition:background .3s,border-color .3s}
   .mchip b{color:var(--text);font-weight:650}
   .mchip.zero{color:var(--dim)} .mchip.zero b{color:var(--dim)}
+  .mchip i{font-style:normal;font-weight:700;font-size:12.5px} .mchip i.up{color:#9cc0ff} .mchip i.dn{color:var(--muted)}
   .mchip.flash{background:#1b2a47;border-color:#3a5fa8}
   @media (prefers-reduced-motion: reduce){ .stickbar{transition:none} }
   .ebar{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));background:#0c1118f2;border-top:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:5}
@@ -337,6 +342,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
+let draftBase = [], stickPast = false;
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
@@ -995,11 +1001,15 @@ function draftHtml(){
   d.days.forEach((day, di) => {
     const open = di === openDay, n = day.exercises.length;
     h += '<div class="pcard' + (open ? ' open' : '') + '" data-d="' + di + '">' +
-      '<button class="dayhd" data-a="dayToggle" data-d="' + di + '">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
-      '<span class="dn">' + (esc(day.name) || '<span style="color:var(--dim)">Uden navn</span>') + '</span>' +
-      '<span class="ds" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</button>';
+      (open
+        ? '<div class="dayhd">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
+          '<input class="dn dnin" data-pf="dname" data-d="' + di + '" value="' + esc(day.name) + '" placeholder="Dagens navn" autocomplete="off" aria-label="Dagens navn">' +
+          '<button class="dsbtn" data-a="dayToggle" data-d="' + di + '" aria-label="Luk dagen"><span class="ds" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</button></div>'
+        : '<div class="dayhd" data-a="dayToggle" data-d="' + di + '" role="button" tabindex="0">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
+          '<span class="dn">' + (esc(day.name) || '<span style="color:var(--dim)">Uden navn</span>') + '</span>' +
+          '<span class="ds" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</div>');
     if (open){
-      h += '<div class="daybody"><input class="dname" data-pf="dname" data-d="' + di + '" value="' + esc(day.name) + '" placeholder="Dagens navn" autocomplete="off">';
+      h += '<div class="daybody">';
       h += '<div class="pexlist" data-d="' + di + '">';
       day.exercises.forEach((e, ei) => {
         h += '<div class="pex" data-d="' + di + '" data-e="' + ei + '">' + '<span class="grip" data-grip="ex" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
@@ -1064,31 +1074,43 @@ function pmusHtml(flash){
   return '<div class="mhd">Sæt pr. muskel</div><div class="mtab">' + col(rows.slice(0, half)) + col(rows.slice(half)) + '</div>' +
     '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt.</div>';
 }
+// Kun muskler, der er ændret siden programmet blev åbnet (eller sidst gemt)
+function changedMuscles(){
+  const base = {}; (draftBase || []).forEach(r => { base[r.name] = r; });
+  return draftMuscles().map(r => ({ ...r, b: base[r.name] || { sets: 0, freq: 0 } }))
+    .filter(r => r.sets !== r.b.sets || r.freq !== r.b.freq);
+}
 function mbarHtml(flash){
-  const fl = flash || [];
-  return draftMuscles().map(r => '<span class="mchip' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-m="' + esc(r.name) + '">' +
-    esc(r.name) + ' <b>' + fmtN(r.sets) + ' sæt</b> · ' + r.freq + (r.freq === 1 ? ' dag' : ' dage') + '</span>').join('');
+  const fl = flash || [], sign = v => (v > 0 ? '+' : '−') + fmtN(Math.abs(v));
+  return changedMuscles().map(r => {
+    const ds = r.sets - r.b.sets, df = r.freq - r.b.freq;
+    return '<span class="mchip' + (fl.includes(r.name) ? ' flash' : '') + '" data-m="' + esc(r.name) + '">' + esc(r.name) +
+      ' <b>' + fmtN(r.sets) + ' sæt</b>' + (ds ? ' <i class="' + (ds > 0 ? 'up' : 'dn') + '">' + sign(ds) + '</i>' : '') +
+      (df ? ' · ' + r.freq + (r.freq === 1 ? ' dag' : ' dage') + ' <i class="' + (df > 0 ? 'up' : 'dn') + '">' + sign(df) + '</i>' : '') + '</span>';
+  }).join('');
 }
 // Opdater tabel og bjælke; i bjælken rulles der hen til den første muskel, der ændrede sig
 function paintPmus(flash){
   const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(flash);
   const mb = document.getElementById('stickbarIn'); if (!mb) return;
-  const keep = mb.scrollLeft; mb.innerHTML = mbarHtml(flash); mb.scrollLeft = keep;
+  const keep = mb.scrollLeft; mb.innerHTML = mbarHtml(flash); mb.scrollLeft = keep; showStick();
   const t = mb.querySelector('.mchip.flash');
   if (t && document.getElementById('stickbar').classList.contains('show')) mb.scrollTo({ left: t.offsetLeft - 14, behavior: 'smooth' });
 }
 let stickObs = null;
+function showStick(){ const bar = document.getElementById('stickbar'); if (bar) bar.classList.toggle('show', stickPast && changedMuscles().length > 0); }
 // Bjælken vises, når tabellen er scrollet helt ud af toppen. Intet i siden skifter størrelse, så der er ingen hop.
 function attachStick(){
   if (stickObs){ stickObs.disconnect(); stickObs = null; }
   const pm = document.getElementById('pmus'), bar = document.getElementById('stickbar'); if (!pm || !bar) return;
-  const set = on => bar.classList.toggle('show', on);
+  const set = past => { stickPast = past; showStick(); };
   set(pm.getBoundingClientRect().bottom < 0);
   stickObs = new IntersectionObserver(es => es.forEach(e => set(!e.isIntersecting && e.boundingClientRect.top < 0)), { threshold: 0 });
   stickObs.observe(pm);
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: JSON.parse(JSON.stringify(p.days)) };
+  draftBase = null; draftBase = draftMuscles();
   draftDirty = !!asNew; openDay = asNew ? 0 : -1; paintList(); window.scrollTo(0, 0);
 }
 function dirty(){ if (!draftDirty){ draftDirty = true; paintList(); } }
@@ -1125,7 +1147,6 @@ document.addEventListener('input', ev => {
     if (f === 'rmin') ex.repMin = v === '' ? null : parseInt(v, 10);
     if (f === 'rmax') ex.repMax = v === '' ? null : parseInt(v, 10);
   }
-  if (f === 'dname'){ const hd = document.querySelector('.pcard[data-d="' + di + '"] .dn'); if (hd) hd.textContent = el.value || 'Uden navn'; }
   markDirty();
 });
 function draftError(){
