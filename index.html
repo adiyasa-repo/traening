@@ -86,7 +86,9 @@
   .fld{position:relative}
   .fld input{width:100%;height:50px;border-radius:13px;border:1px solid var(--line);background:var(--card2);padding:0 42px 0 14px;font-size:19px;font-weight:700;transition:border-color .15s,background .15s}
   .fld input:focus{outline:none;border-color:var(--accent);background:#1b2738}
-  .fld input::placeholder{color:#56616f;font-weight:500;font-style:italic;font-size:15px}
+  .fld input::placeholder{color:#4a5566;font-weight:700;font-style:normal;font-size:19px;opacity:1}
+  .fld .dlt{font-size:12.5px;font-weight:700}
+  .fld .dlt.up,.set.ok .fld .dlt.up{color:#7aa7ffb3} .fld .dlt.dn,.set.ok .fld .dlt.dn{color:#8994a3b3}
   .fld span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:12px;font-weight:600;pointer-events:none}
   .tick{height:50px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:var(--dim);display:flex;align-items:center;justify-content:center;transition:transform .12s}
   .tick:active{transform:scale(.92)}
@@ -424,7 +426,7 @@ function makeEx(name, plan){
   const sets = [];
   for (let i = 0; i < n; i++){
     const ref = last[i] || last[last.length - 1];
-    sets.push({ w: ref ? fmtN(ref[0]) : '', r: ref ? String(ref[1]) : '', ph: '', done: false, id: null, tw: false, pr: false });
+    sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : '', gr: ref ? String(ref[1]) : '', done: false, id: null, tw: false, pr: false });
   }
   return { uid: uid(), name, sets, open: false };
 }
@@ -473,7 +475,7 @@ function tick(ei, si){
     set.done = false; set.id = null; set.pr = false; ex.open = true;
     save(); refresh([ei]); flush(); return;
   }
-  const w = parseN(set.w), r = parseN(set.r !== '' ? set.r : null);
+  const w = parseN(set.w !== '' ? set.w : (set.gw || null)), r = parseN(set.r !== '' ? set.r : (set.gr || null));
   if (w === null || w < 0 || r === null || r <= 0){
     const which = (w === null || w < 0) ? 'w' : 'r';
     const inp = document.querySelector('[data-in="' + which + '"][data-e="' + ei + '"][data-s="' + si + '"]');
@@ -490,7 +492,6 @@ function tick(ei, si){
   const val = e1rm(w, r);
   set.pr = best !== null && val > best + 1e-9 && val > todayBest + 1e-9;
   if (set.pr){ ex.sets.forEach(x => { if (x !== set) x.pr = false; }); toast('Ny PR på ' + ex.name + ' 🏆', true); }
-  ex.sets.forEach((x, j) => { if (j > si && !x.done && !x.tw) x.w = fmtN(w); });
   if (ex.sets.every(x => x.done)) ex.open = false;
   justTicked = ei + '-' + si;
   enqueue({ type: 'log', item: { id: set.id, date: s.date, workout: s.workout, exercise: ex.name, set: setNo, weight: w, reps: r, ts: now, rest: null } });
@@ -619,6 +620,13 @@ function refresh(eis){
   justTicked = null; renderSync();
 }
 
+// Til højre i feltet: enheden, eller forskellen til sidst (+2,5 / −1) når der er skrevet et andet tal
+function unitHtml(val, ghost, unit){
+  const v = parseN(val), g = parseN(ghost);
+  if (v === null || g === null || val === '' || ghost === '' || ghost == null || Math.abs(v - g) < 1e-9) return '<span>' + unit + '</span>';
+  const d = Math.round((v - g) * 100) / 100;
+  return '<span class="dlt ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '−') + fmtN(Math.abs(d)) + '</span>';
+}
 function renderCard(ex, ei, total, active){
   const stat = boot.stats[ex.name];
   const doneN = ex.sets.filter(x => x.done).length;
@@ -649,8 +657,8 @@ function renderCard(ex, ei, total, active){
     const dis = x.done ? ' readonly' : '';
     const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : '') + (justTicked === ei + '-' + si ? ' just' : '');
     h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '"><div class="n">' + (si + 1) + '</div>' +
-         '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '"' + dis + '><span>kg</span></div>' +
-         '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '"' + dis + '><span>reps</span></div>' +
+         '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '" placeholder="' + esc(x.gw || '') + '"' + dis + '>' + unitHtml(x.w, x.gw, 'kg') + '</div>' +
+         '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '" placeholder="' + esc(x.gr || '') + '"' + dis + '>' + unitHtml(x.r, x.gr, 'reps') + '</div>' +
          '<button class="tick" data-a="tick" data-e="' + ei + '" data-s="' + si + '">' + CHECK + '</button></div>';
   });
   h += '</div><div class="cf"><button class="small" data-a="addSet" data-e="' + ei + '">+ sæt</button>' +
@@ -1297,7 +1305,10 @@ document.addEventListener('click', async ev => {
     case 'tick': tick(ei, si); break;
     case 'addSet': {
       const sets = s.ex[ei].sets, prev = sets[sets.length - 1];
-      sets.push({ w: prev ? prev.w : '', r: prev ? prev.r : '', ph: '', done: false, id: null, tw: false, pr: false });
+      const stat = boot && boot.stats[s.ex[ei].name], ref = stat && stat.last.sets[sets.length];
+      // Grå eksempel: samme sæt sidste gang, ellers det forrige sæt i dag
+      sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : prev ? (prev.w || prev.gw || '') : '', gr: ref ? String(ref[1]) : prev ? (prev.r || prev.gr || '') : '',
+                  done: false, id: null, tw: false, pr: false });
       s.ex[ei].open = true; save(); refresh([ei]); break;
     }
     case 'rmSet': {
@@ -1551,6 +1562,8 @@ document.addEventListener('input', ev => {
   const set = st.session.ex[+el.dataset.e].sets[+el.dataset.s];
   if (el.dataset.in === 'w'){ set.w = el.value; set.tw = true; } else set.r = el.value;
   el.classList.remove('need');
+  const sp = el.nextElementSibling;
+  if (sp){ const t = document.createElement('div'); t.innerHTML = el.dataset.in === 'w' ? unitHtml(set.w, set.gw, 'kg') : unitHtml(set.r, set.gr, 'reps'); sp.replaceWith(t.firstChild); }
   save();
 });
 document.addEventListener('visibilitychange', () => {
