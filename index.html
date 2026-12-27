@@ -149,6 +149,26 @@
   .wk .c{font-size:12px;font-weight:700;color:var(--text)}
   .wk .x{font-size:11px;color:var(--dim)}
   .alltime .mrow{grid-template-columns:110px 1fr 54px}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .kcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 11px;min-height:112px;display:flex;flex-direction:column}
+  .kv{display:flex;align-items:baseline;gap:5px}
+  .kv b{font-size:32px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .kv span{font-size:14px;font-weight:650;color:var(--muted)}
+  .ks{margin-top:auto;font-size:12.5px;color:var(--muted)}
+  .kstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 8px}
+  .kstrip i{height:14px;border-radius:4px;background:var(--card3)}
+  .kstrip i.on{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .kstrip i.today{box-shadow:0 0 0 1.5px #eef1f5}
+  .kspark{width:100%;height:24px;display:block;margin:10px 0 6px}
+  .kadd{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:9px;background:var(--card2);color:var(--text);font-size:19px;font-weight:600;line-height:1}
+  .mhead{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:0 4px 6px}
+  .mhead span:first-child{color:var(--text);font-weight:680;font-size:15px}
+  .mpanel{padding:4px 14px}
+  .mpanel .frow{padding:6px 0;grid-template-columns:92px 1fr 48px}
+  .mpanel .dots i{height:10px;border-radius:3px}
+  .prline2{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:12px;padding:13px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--muted);text-align:left}
+  .prline2 b{color:var(--gold)}
+  .prline2.none{color:var(--dim)}
   .hero{padding:6px 2px 4px}
   .hero-n{display:flex;align-items:baseline;gap:10px}
   .hero-n b{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
@@ -321,7 +341,6 @@
 <nav><div class="nav-in">
   <button data-a="tab" data-t="train" id="navTrain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Træning</button>
   <button data-a="tab" data-t="stats" id="navStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Oversigt</button>
-  <button data-a="tab" data-t="body" id="navBody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 20l2-9h6l2 9M12 4a2.5 2.5 0 110 5 2.5 2.5 0 010-5z"/></svg>Krop</button>
   <button data-a="tab" data-t="data" id="navData"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Data</button>
 </div></nav>
 <div id="modal"></div>
@@ -536,14 +555,13 @@ function releaseWake(){ try { if (wakeLock) wakeLock.release(); } catch(e){} wak
 // ---------- render ----------
 function render(){ try { renderInner(); } catch(e){ toast('Fejl: ' + (e && e.message || e)); console.error(e); } }
 function renderInner(){
+  if (st.tab === 'body') st.tab = 'stats';
   document.getElementById('navTrain').classList.toggle('on', st.tab === 'train');
   document.getElementById('navStats').classList.toggle('on', st.tab === 'stats');
-  document.getElementById('navBody').classList.toggle('on', st.tab === 'body');
   document.getElementById('navData').classList.toggle('on', st.tab === 'data');
   const app = document.getElementById('app');
   if (!boot){ app.innerHTML = '<div class="msg">Henter…</div>'; return; }
-  if (st.tab === 'body') app.innerHTML = renderBody();
-  else if (st.tab === 'data'){ app.innerHTML = renderData(); if (draft && dataView === 'prog') attachStick(); }
+  if (st.tab === 'data'){ app.innerHTML = renderData(); if (draft && dataView === 'prog') attachStick(); }
   else if (st.tab === 'stats') app.innerHTML = renderStats();
   else app.innerHTML = st.session ? renderSession() : renderHome();
   justTicked = null;
@@ -669,47 +687,66 @@ function renderCard(ex, ei, total, active){
 function renderStats(){
   const o = boot.overview;
   if (!o) return '<div class="top"><div><h1>Oversigt</h1></div></div><div class="msg">Ingen data endnu</div>';
-  const t = o.totals;
-  const n = x => Number(x || 0).toLocaleString('da-DK');
-  const d7 = t.days7 || [];
-  const trained = d7.filter(Boolean).length;
+  const t = o.totals, n = x => Number(x || 0).toLocaleString('da-DK');
+  const d7 = t.days7 || [], trained = d7.filter(Boolean).length;
   let h = '<div class="top"><div><h1>Oversigt</h1></div></div>';
-  h += '<section class="hero"><div class="hero-n"><b>' + n(t.sets7) + '</b><span>sæt</span></div>' +
-       '<div class="hero-sub">' + (trained === 1 ? '1 træningsdag' : trained + ' træningsdage') + ' og ' + fmtN(t.volume7T || 0) + ' t løftet de sidste 7 dage</div>' +
-       '<div class="wkstrip">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i class="' + (d7[i] ? 'on' : '') + (i === 6 ? ' today' : '') + '"></i>').join('') + '</div>' +
-       '<div class="wkcap"><span>For 6 dage siden</span><span>I dag</span></div></section>';
-  const prs = t.prList || [];
-  h += '<h2>Nye PR\'er de sidste 30 dage</h2><div class="prs">' + (prs.length ? prs.map(p =>
-         '<div class="pr"><span class="nm">' + esc(p.name) + '</span><span class="st">' + fmtN(p.w) + ' kg × ' + p.r + '</span><span class="dt">' + shortDate(p.date) + '</span></div>').join('')
-       : '<div class="empty">Ingen nye PR\'er endnu. Den næste dukker op her.</div>') + '</div>';
-
-  h += '<h2>Muskler de sidste 7 dage</h2><div class="panel">';
+  // To kort side om side: denne uge og vægt
+  h += '<div class="duo">' +
+    '<div class="kcard"><div class="kv"><b>' + n(t.sets7) + '</b><span>sæt</span></div>' +
+      '<div class="kstrip">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i class="' + (d7[i] ? 'on' : '') + (i === 6 ? ' today' : '') + '"></i>').join('') + '</div>' +
+      '<div class="ks">' + trained + (trained === 1 ? ' dag' : ' dage') + ' · ' + fmtN(t.volume7T || 0) + ' t</div></div>' +
+    weightCard() + '</div>';
+  // Musklerne – hele bredden
+  h += '<div class="mhead"><span>Muskler de sidste 7 dage</span><span>sæt</span></div><div class="panel mpanel">';
   o.muscles.forEach((m, mi) => {
     const days = m.days || [];
     h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div><div class="dots">' +
          [0, 1, 2, 3, 4, 5, 6].map(i => '<i' + (days[i] > 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
-         '<div class="val"><b>' + fmtN(m.week) + '</b> / ' + fmtN(m.target) + '</div></button>';
+         '<div class="val"><b>' + fmtN(m.week) + '</b>/' + fmtN(m.target) + '</div></button>';
   });
-  h += '<div class="legend">Et felt pr. dag, i dag yderst til højre. Tallet er sæt mod programmets mål. Tryk på en muskel for at se udviklingen.</div></div>';
-
-  h += '<h2>Styrke over 8 uger</h2><div class="panel">';
-  o.muscles.forEach((m, mi) => {
-    const c = trendChange(m.strength);
-    h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div>' + spark(m.strength) +
-         '<div class="chg ' + (c === null ? 'na' : c >= 0 ? 'up' : 'dn') + '">' + (c === null ? '—' : (c > 0 ? '+' : '') + fmtN(Math.round(c * 10) / 10) + ' %') + '</div></button>';
-  });
-  h += '<div class="legend">Bedste estimerede 1RM pr. øvelse holdt op mod øvelsens eget gennemsnit, samlet pr. muskel. Sekundære muskler tæller ½.</div></div>';
-
-  h += '<h2>Sæt pr. uge over 8 uger</h2><div class="panel"><div class="weeks">';
-  const wmax = Math.max(1, ...o.weeks);
-  o.weeks.forEach((v, i) => {
-    const lbl = i === 7 ? 'nu' : '-' + (7 - i);
-    h += '<div class="wk' + (i === 7 ? ' now' : '') + '"><div class="c">' + v + '</div><div class="b" style="height:' + (v / wmax * 100) + '%"></div><div class="x">' + lbl + '</div></div>';
-  });
-  h += '</div><div class="legend">Hver søjle er 7 dage. "nu" er de sidste 7 dage.</div></div>';
-
+  h += '</div>';
+  const prs = t.prList || [];
+  h += prs.length
+    ? '<button class="prline2" data-a="prList"><span><b>' + prs.length + (prs.length === 1 ? ' ny PR' : ' nye PR\'er') + '</b> de sidste 30 dage</span><span>›</span></button>'
+    : '<div class="prline2 none">Ingen nye PR\'er de sidste 30 dage</div>';
   h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
   return h;
+}
+// Vægtkort: seneste vægt, ændring over ca. 4 uger og en lille kurve over de sidste 8 uger
+function weightCard(){
+  const s = ((boot.body && boot.body.series) || []).slice();
+  const add = '<button class="kadd" data-a="weighIn" aria-label="Vej dig">+</button>';
+  if (!s.length) return '<div class="kcard kw">' + add + '<div class="kv"><b>–</b><span>kg</span></div><div class="ks">Tryk + for at vejes</div></div>';
+  const last = s[s.length - 1];
+  const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
+  const prev = s.filter(p => t(p[0]) <= t(last[0]) - 28).pop();
+  const chg = prev ? Math.round((last[1] - prev[1]) * 10) / 10 : null;
+  const recent = s.filter(p => t(p[0]) > t(last[0]) - 56);
+  let svg = '';
+  if (recent.length >= 2){
+    const lo = Math.min(...recent.map(p => p[1])) - 0.2, hi = Math.max(...recent.map(p => p[1])) + 0.2;
+    const t0 = t(recent[0][0]), t1 = Math.max(t(last[0]), t0 + 1);
+    const avg = recent.map(p => { const w = recent.filter(q => t(q[0]) <= t(p[0]) && t(q[0]) > t(p[0]) - 7); return [t(p[0]), w.reduce((a, q) => a + q[1], 0) / w.length]; });
+    const X = x => 2 + (x - t0) / (t1 - t0) * 96, Y = v => 22 - (v - lo) / (hi - lo) * 20;
+    svg = '<svg class="kspark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="' + avg.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ') +
+          '" fill="none" stroke="#7aa7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  return '<div class="kcard kw">' + add + '<div class="kv"><b>' + fmtN(last[1]) + '</b><span>kg</span></div>' + svg +
+    '<div class="ks">' + (chg === null ? 'Vejet ' + shortDate(last[0]) : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på 4 uger') + '</div></div>';
+}
+function openWeighIn(){
+  const s = (boot.body && boot.body.series) || [], last = s[s.length - 1];
+  modal('<h3>Vej dig</h3><div class="sub">' + (last ? 'Sidst ' + fmtN(last[1]) + ' kg den ' + shortDate(last[0]) : 'Første vejning') + '</div>' +
+    '<label>Dato</label><input type="date" id="bDate" value="' + dkToday() + '" max="' + dkToday() + '">' +
+    '<label>Vægt (kg)</label><input id="bW" inputmode="decimal" placeholder="' + (last ? fmtN(last[1]) : '') + '" autocomplete="off">' +
+    '<button class="primary" data-a="saveWeight">Gem vægt</button><button class="secondary" data-a="closeModal">Luk</button>');
+  setTimeout(() => { const i = document.getElementById('bW'); if (i) i.focus(); }, 60);
+}
+function openPrList(){
+  const prs = (boot.overview.totals.prList || []);
+  modal('<h3>Nye PR\'er</h3><div class="sub">De sidste 30 dage</div><div class="prs" style="margin-top:14px">' + prs.map(p =>
+    '<div class="pr"><span class="nm">' + esc(p.name) + '</span><span class="st">' + fmtN(p.w) + ' kg × ' + p.r + '</span><span class="dt">' + shortDate(p.date) + '</span></div>').join('') +
+    '</div><button class="secondary" data-a="closeModal">Luk</button>');
 }
 
 // ---------- små grafer ----------
@@ -1541,6 +1578,20 @@ document.addEventListener('click', async ev => {
       s.ex.push(makeEx(name, plan ? { sets: plan.sets } : null));
       closeModal(); save(); render();
       window.scrollTo(0, document.body.scrollHeight); break;
+    }
+    case 'weighIn': openWeighIn(); break;
+    case 'prList': openPrList(); break;
+    case 'saveWeight': {
+      const date = document.getElementById('bDate').value, w = parseN(document.getElementById('bW').value);
+      if (w === null || w < 20 || w > 300){ toast('Skriv din vægt i kg'); break; }
+      await busy(el, 'Gemmer…', async () => {
+        const res = await call('saveBody', { date, weight: w, kcal: '', protein: '' });
+        if (res && res.recent) boot.body.recent = res.recent;
+        const s = boot.body.series = (boot.body.series || []).filter(p => p[0] !== date);
+        s.push([date, w]); s.sort((a, b) => a[0] < b[0] ? -1 : 1);
+        lsSet(LS_BOOT, boot); closeModal(); render(); toast('Vægten er gemt'); loadBoot();
+      });
+      break;
     }
     case 'saveBody': {
       const data = { date: document.getElementById('bDate').value, weight: document.getElementById('bW').value,
