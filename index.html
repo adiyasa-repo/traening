@@ -712,16 +712,21 @@ function renderStats(){
   h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
   return h;
 }
-// Vægtkort: seneste vægt, ændring over ca. 4 uger og en lille kurve over de sidste 8 uger
+// Vægtkort: seneste vægt, ændring og en lille kurve over de sidste 6 måneder
 function weightCard(){
   const s = ((boot.body && boot.body.series) || []).slice();
   const add = '<button class="kadd" data-a="weighIn" aria-label="Vej dig">+</button>';
   if (!s.length) return '<div class="kcard kw">' + add + '<div class="kv"><b>–</b><span>kg</span></div><div class="ks">Tryk + for at vejes</div></div>';
   const last = s[s.length - 1];
   const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
-  const prev = s.filter(p => t(p[0]) <= t(last[0]) - 28).pop();
-  const chg = prev ? Math.round((last[1] - prev[1]) * 10) / 10 : null;
-  const recent = s.filter(p => t(p[0]) > t(last[0]) - 56);
+  const recent = s.filter(p => t(p[0]) > t(last[0]) - 182);
+  const first = recent.length >= 2 ? recent[0] : null;
+  // Ændringen sammenligner gennemsnittet af de første og sidste 14 dages vejninger, så én tilfældig dag ikke styrer tallet
+  const avg = a => a.reduce((x, p) => x + p[1], 0) / a.length;
+  const chg = first ? Math.round((avg(recent.filter(p => t(p[0]) < t(first[0]) + 14)) - avg(recent.filter(p => t(p[0]) > t(last[0]) - 14))) * -10) / 10 : null;
+  // Perioden i teksten følger de data, der faktisk er: fulde 6 mdr., eller kortere hvis der ikke er vejninger så langt tilbage
+  const span = first ? Math.round((t(last[0]) - t(first[0])) / 30.4) : 0;
+  const per = span >= 6 ? '6 mdr.' : span >= 1 ? span + ' mdr.' : Math.max(1, Math.round((first ? t(last[0]) - t(first[0]) : 0) / 7)) + ' uger';
   let svg = '';
   if (recent.length >= 2){
     const lo = Math.min(...recent.map(p => p[1])) - 0.2, hi = Math.max(...recent.map(p => p[1])) + 0.2;
@@ -732,7 +737,7 @@ function weightCard(){
           '" fill="none" stroke="#7aa7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
   }
   return '<div class="kcard kw">' + add + '<div class="kv"><b>' + fmtN(last[1]) + '</b><span>kg</span></div>' + svg +
-    '<div class="ks">' + (chg === null ? 'Vejet ' + shortDate(last[0]) : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på 4 uger') + '</div></div>';
+    '<div class="ks">' + (chg === null ? 'Vejet ' + shortDate(last[0]) : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på ' + per) + '</div></div>';
 }
 function openWeighIn(){
   const s = (boot.body && boot.body.series) || [], last = s[s.length - 1];
