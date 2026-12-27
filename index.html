@@ -68,6 +68,9 @@
   .ttl{flex:1;min-width:0}
   .ex-name{font-weight:720;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
   .summary{font-size:13px;color:#86efac;margin-top:2px}
+  .summary.nxt{color:var(--muted)}
+  .card.later{padding:10px 14px;margin-bottom:8px}
+  .card.later .ch{cursor:pointer}
   .pill{font-size:13px;font-weight:700;color:var(--muted);background:var(--card2);padding:5px 10px;border-radius:999px}
   .card.done .pill{color:#86efac;background:#163524}
   .tools{display:flex;gap:6px}
@@ -465,6 +468,8 @@ function startSession(dayName){
 function openFinish(){
   const s = st.session; if (!s) return;
   const c = sessionCounts(s);
+  // Intet logget endnu (fx åbnet bare for at kigge): luk uden at spørge
+  if (!c.done && !st.queue.length) return finishNow();
   const dur = st.sw.before || st.sw.running ? fmtClock(swTotal()) : '–';
   document.getElementById('modal').innerHTML =
     '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
@@ -605,7 +610,7 @@ function renderSession(){
   const activeIdx = s.ex.findIndex(e => e.sets.some(x => !x.done));
   let h = '<div class="top"><div><h1>' + esc(s.workout) + '</h1>' +
           '<div class="sub">' + shortDate(s.date) + (s.date !== dkToday() ? ' · ikke i dag' : '') + '</div>' + syncHtml() + '</div>' +
-          '<div style="display:flex;gap:6px"><button class="btn end" data-a="finish">Afslut</button></div></div>';
+          '<div style="display:flex;gap:6px"><button class="btn end" data-a="finish">' + (c.done ? 'Afslut' : 'Luk') + '</button></div></div>';
   h += progHtml();
   renderedActive = activeIdx;
   h += '<div id="sesscards">';
@@ -635,6 +640,7 @@ function refresh(eis){
   }
   renderedActive = act;
   document.getElementById('prog').outerHTML = progHtml();
+  const fb = document.querySelector('[data-a="finish"]'); if (fb) fb.textContent = sessionCounts(s).done ? 'Afslut' : 'Luk';
   justTicked = null; renderSync();
 }
 
@@ -649,12 +655,16 @@ function renderCard(ex, ei, total, active){
   const stat = boot.stats[ex.name];
   const doneN = ex.sets.filter(x => x.done).length;
   const allDone = ex.sets.length > 0 && doneN === ex.sets.length;
-  const collapsed = allDone && !ex.open;
-  let h = '<div class="card' + (allDone ? ' done' : active ? ' active' : '') + '" id="c' + ei + '">' +
-          '<div class="ch"' + (allDone ? ' data-a="toggle" data-e="' + ei + '"' : '') + '>' + '<span class="grip" data-grip="card" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
+  // Kun den aktuelle øvelse er foldet ud. Færdige og kommende øvelser er foldet sammen, men kan åbnes med et tryk.
+  const foldable = allDone || !active;
+  const collapsed = foldable && !ex.open;
+  const later = !allDone && !active;
+  let h = '<div class="card' + (allDone ? ' done' : active ? ' active' : ' later') + '" id="c' + ei + '">' +
+          '<div class="ch"' + (foldable ? ' data-a="toggle" data-e="' + ei + '"' : '') + '>' + '<span class="grip" data-grip="card" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
           '<div class="num">' + (allDone ? CHECK.replace('stroke-width="3"', 'stroke-width="3.2" width="18" height="18"') : (ei + 1)) + '</div>' +
           '<div class="ttl"><div class="ex-name">' + esc(ex.name) + '</div>' +
-          (collapsed ? '<div class="summary">' + esc(ex.sets.map(x => x.w + '×' + x.r).join(' · ')) + (ex.sets.some(x => x.pr) ? ' · 🏆' : '') + '</div>' : '') +
+          (collapsed && allDone ? '<div class="summary">' + esc(ex.sets.map(x => x.w + '×' + x.r).join(' · ')) + (ex.sets.some(x => x.pr) ? ' · 🏆' : '') + '</div>' : '') +
+          (collapsed && later ? '<div class="summary nxt">' + (ex.sets.some(x => x.gw) ? 'Sidst ' + esc(ex.sets.filter(x => x.gw).map(x => x.gw + '×' + x.gr).join(' · ')) : ex.sets.length + ' sæt') + '</div>' : '') +
           '</div>';
   h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
   if (!collapsed){
