@@ -402,29 +402,32 @@
   .hm{display:grid;gap:5px 6px;align-items:center}
   .hmn{text-align:left;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;height:26px;color:var(--text)}
   .hmn.zero{color:var(--dim)}
-  .hmc{height:26px;width:100%;border-radius:7px;transition:background .25s}
+  .hmc{height:28px;width:100%;border-radius:7px;transition:background .25s;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#dbe6ff}
+  .hmc.q3{color:#fff} .hmc.q4{color:#0b1220}
   .q0{background:transparent;border:1px dashed #2c3648}
   .q1{background:#233760} .q2{background:#3159a8} .q3{background:#5585ea} .q4{background:#a8c8ff}
-  .hmc.sel{outline:2px solid #e8eefc;outline-offset:1px}
-  .hmc.tgt{outline:1.5px dashed #9cc0ff;outline-offset:1px}
   .hmc.flash{animation:hmpop .9s ease}
   @keyframes hmpop{0%{transform:scale(1)}30%{transform:scale(1.15);box-shadow:0 0 0 2px #cfe0ff}100%{transform:scale(1)}}
-  .hmlg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 2px 0;font-size:12px;color:var(--muted)}
-  .hmlg .q{display:inline-block;width:20px;height:14px;border-radius:4px;margin-left:4px}
-  .hmlg .q:first-child{margin-left:0}
-  .hmhint{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:13.5px;color:#cfe0ff}
-  .hmhint .btn{flex:none}
-  .mvsrc{display:flex;flex-wrap:wrap;gap:6px}
   .mvo{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--card2)}
   .mvo.best{border-color:#3a5fa8}
   .mvo .t{display:block;font-weight:650;font-size:15px;line-height:1.3}
   .mvo .s{display:block;font-size:12.5px;color:var(--muted);margin:2px 0 8px}
   .mvb{font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:#1b2a47;color:#cfe0ff;margin-left:8px;vertical-align:2px}
-  .mvr{display:grid;grid-template-columns:minmax(0,1fr) 24px 24px 18px 24px 24px;gap:4px;align-items:center;font-size:13px;color:var(--muted);margin-top:4px}
-  .mvr em{font-style:normal;color:var(--text);font-size:12px} .mvr em.up{color:#9cc0ff}
-  .mvr.hd span{font-size:11px;color:var(--dim);text-align:center}
-  .mvc{display:block;height:16px;border-radius:4px}
-  .mvr .ar{text-align:center;color:var(--dim)}
+
+  .cst{display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0 4px}
+  .cst .btn{width:54px;height:54px;padding:0;justify-content:center;font-size:26px;border-radius:14px}
+  .csn{min-width:130px;text-align:center;font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1}
+  .csn span{color:var(--muted);font-weight:650} .csn small{display:block;font-size:12px;color:var(--dim);font-weight:600;margin-top:2px}
+  .cssrc div{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-top:1px solid var(--line);font-size:14px}
+  .cssrc div:first-child{border-top:0}
+  .cssrc div span:last-child{color:var(--muted);white-space:nowrap}
+  .cseff{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+  .cseff th{font-size:11px;color:var(--dim);font-weight:650;text-align:right;padding:2px 0 4px 10px;white-space:nowrap;border:0;background:none}
+  .cseff td{padding:4px 0 4px 10px;text-align:right;white-space:nowrap;color:var(--text);border:0;background:none}
+  .cseff td:first-child,.cseff th:first-child{text-align:left;padding-left:0;white-space:normal;color:var(--muted)}
+  .cseff tr.me td:first-child{color:var(--text);font-weight:650}
+  .cseff .eq{color:var(--dim)} .cseff b{font-weight:700}
+  .cseff em{display:block;font-style:normal;font-size:11.5px;color:var(--text)} .cseff em.up{color:#9cc0ff}
 </style>
 </head>
 <body>
@@ -456,7 +459,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
-let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, hmSel = null, mv = null;
+let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, cs = null;
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
@@ -1257,7 +1260,7 @@ function attachStick(){
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)) };
-  draftOrig = deep(draft); undoStack = []; hmSel = null;
+  draftOrig = deep(draft); undoStack = []; cs = null;
   draftBase = draftMuscles(draftOrig.days);
   openDay = asNew ? 0 : -1; syncDirty(); paintList(); window.scrollTo(0, 0);
 }
@@ -1584,112 +1587,163 @@ function openMusSheet(M){
   modal(h);
 }
 
-// ---------- muskler pr. session (farvegitter) og flyt mellem sessioner ----------
-// Farven viser sæt for musklen på den session: 0, ½–1, 1½–2, 2½–3½, 4+. Sekundære muskler tæller ½.
+// ---------- muskler pr. session (farvegitter med tal) ----------
+// Tallet er sæt for musklen på sessionen (sekundære muskler tæller ½); jo lysere felt, jo flere sæt.
 const hmLevel = v => !v ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 4 ? 3 : 4;
-function hmSelDay(){ return hmSel ? draft.days.findIndex(d => d._id === hmSel.id) : -1; }
+const half = v => { const w = Math.floor(v + 1e-9), r = v - w > 0.25; return w ? w + (r ? '½' : '') : (r ? '½' : '0'); };
 function pmusHtml(flash, cells){
   const rows = draftMuscles(), fc = cells || [], n = draft.days.length;
   let h = '<div class="mhd">Muskler pr. session</div>';
   if (!n) return h + '<div class="cap">Tilføj en dag for at se fordelingen.</div>';
-  if (hmSel && hmSelDay() < 0) hmSel = null;
-  h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(16px,46px))">';
+  h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(24px,46px))">';
   rows.forEach(r => {
     h += '<button class="hmn' + (r.sets ? '' : ' zero') + '" data-a="musSheet" data-m="' + esc(r.name) + '">' + esc(r.name) + '</button>';
     draft.days.forEach((d, di) => {
-      const v = r.by[d._id] || 0, mine = hmSel && hmSel.m === r.name;
-      h += '<button class="hmc q' + hmLevel(v) + (mine && hmSel.id === d._id ? ' sel' : mine ? ' tgt' : '') +
-           (fc.includes(r.name + '|' + d._id) ? ' flash' : '') + '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di +
-           '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + fmtN(v) + ' sæt') + '" title="' + esc(dayNm(d) + ': ' + fmtN(v) + ' sæt') + '"></button>';
+      const v = r.by[d._id] || 0;
+      h += '<button class="hmc q' + hmLevel(v) + (fc.includes(r.name + '|' + d._id) ? ' flash' : '') + '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di +
+           '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + half(v) + ' sæt') + '">' + (v ? half(v) : '') + '</button>';
     });
   });
-  h += '</div>';
-  if (hmSel) return h + '<div class="hmhint"><span>Tryk på den session i rækken, som ' + esc(hmSel.m) + ' fra ' + esc(dayNm(draft.days[hmSelDay()])) +
-    ' skal flyttes til.</span><button class="btn" data-a="hmCancel">Annullér</button></div>';
-  return h + '<div class="hmlg"><span class="q q0"></span>0<span class="q q1"></span>½–1<span class="q q2"></span>1½–2<span class="q q3"></span>2½–3½<span class="q q4"></span>4+ sæt</div>' +
-    '<div class="cap">Hver kolonne er en session i programmets rækkefølge. Sekundære muskler tæller et halvt sæt. Tryk på et farvet felt for at flytte sættene til en anden session, eller på navnet for at se øvelserne.</div>';
+  return h + '</div><div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
+    'Tryk på et felt og vælg et nyt antal sæt, så finder appen den ændring i programmet, der passer bedst. Tryk på navnet for at se øvelserne.</div>';
 }
 // Øvelser på sessionen, der giver musklen sæt: primær først, derefter flest sæt
-function moveSources(m, src){
-  return draft.days[src].exercises.map((e, ei) => {
+function cellSources(m, di){
+  return draft.days[di].exercises.map((e, ei) => {
     const k = exMus(exInfo(e.name)).indexOf(m);
     return k < 0 ? null : { ei, name: e.name, sets: +e.sets || 0, w: (+e.sets || 0) * (k ? 0.5 : 1), prim: !k };
   }).filter(Boolean).sort((a, b) => (b.prim - a.prim) || (b.w - a.w));
 }
-function openMove(m, src, tgt){
-  const srcs = moveSources(m, src); if (!srcs.length) return;
-  mv = { m, src, tgt, ei: srcs[0].ei, all: false };
-  modal('<div id="mvBody"></div>'); mvPaint();
+// Hvor meget musklen trænes på sessioner lige efter hinanden (rundt, så sidste og første session også tæller)
+function adjLoad(r, days){
+  const v = days.map(d => r.by[d._id] || 0); if (v.length < 2) return 0;
+  let s = 0; for (let i = 0; i < v.length; i++) s += Math.min(v[i], v[(i + 1) % v.length]);
+  return v.length === 2 ? s / 2 : s;
 }
-// Alle måder at flytte øvelsen på: byt med hver øvelse på målsessionen, eller flyt uden at bytte.
-// Lavest score først: en muskel, der mister en session, vejer tungt; derefter hvor meget de andre muskler rykker,
-// om sessionerne bliver skæve i antal øvelser, og om musklen faktisk får færre sæt på den session, den flyttes fra.
-function mvOptions(){
-  const { m, src, tgt, ei } = mv, X = draft.days[src].exercises[ei], T = draft.days[tgt].exercises;
-  if (T.some(e => e.name === X.name)) return { blocked: X.name + ' er allerede på ' + dayNm(draft.days[tgt]) + '.', opts: [] };
-  const base = draftMuscles(), sid = draft.days[src]._id, tid = draft.days[tgt]._id;
-  const build = yi => {
-    const nd = deep(draft.days), x = nd[src].exercises[ei];
-    if (yi < 0){ nd[src].exercises.splice(ei, 1); nd[tgt].exercises.push(x); }
-    else { const y = nd[tgt].exercises[yi]; nd[src].exercises[ei] = y; nd[tgt].exercises[yi] = x; }
-    return nd;
-  };
-  const rate = nd => {
-    const a = draftMuscles(nd); let dist = 0, loss = 0, goal = 0;
-    const rowsCh = [];
-    a.forEach((r, i) => {
-      const b = base[i], bs = b.by[sid] || 0, bt = b.by[tid] || 0, as = r.by[sid] || 0, at = r.by[tid] || 0;
-      if (r.freq < b.freq) loss += b.freq - r.freq;
-      if (r.name === m) goal = bs - as; else dist += Math.abs(as - bs) + Math.abs(at - bt);
-      if (as !== bs || at !== bt) rowsCh.push({ name: r.name, bs, bt, as, at, lost: r.freq < b.freq, gained: r.freq > b.freq });
+function openCell(m, di){
+  const r = draftMuscles().find(x => x.name === m), v = (r && r.by[draft.days[di]._id]) || 0;
+  cs = { m, d: di, c: v, t: v, all: false, res: [] };
+  modal('<div id="csBody"></div>'); csPaint();
+}
+// Alle enkeltændringer, der flytter tallet mod målet: færre/flere sæt, fjern, flyt eller byt med en øvelse på en anden session.
+function csCandidates(){
+  const { m, d, t, c } = cs, days = draft.days, D = days[d], out = [];
+  const wOf = name => { const k = exMus(exInfo(name)).indexOf(m); return k < 0 ? 0 : k ? 0.5 : 1; };
+  const has = (di, name, skip) => days[di].exercises.some((e, i) => e.name === name && i !== skip);
+  const dn = i => dayNm(days[i]);
+  D.exercises.forEach((e, ei) => {
+    const w = wOf(e.name); if (!w) return;
+    const s = +e.sets || 0, need = s + (t - c) / w;
+    [...new Set([Math.round(need), Math.floor(need), Math.ceil(need)])].forEach(ns => {
+      if (ns === s || ns > 20) return;
+      const nd = deep(days);
+      if (ns <= 0){ nd[d].exercises.splice(ei, 1); out.push({ nd, t: 'Fjern ' + e.name + ' fra ' + dn(d) }); }
+      else { nd[d].exercises[ei].sets = ns; out.push({ nd, t: e.name + ': ' + s + ' → ' + ns + ' sæt' }); }
     });
-    const imb = Math.abs(nd[src].exercises.length - nd[tgt].exercises.length) - Math.abs(draft.days[src].exercises.length - T.length);
-    return { s: 10 * loss + dist + 2 * Math.max(0, imb) - 3 * goal, rowsCh };
-  };
-  const opts = [];
-  T.forEach((y, yi) => {
-    if (draft.days[src].exercises.some((e, i) => i !== ei && e.name === y.name)) return; // ville give en dublet
-    const nd = build(yi); opts.push({ yi, y: y.name, sets: y.sets, nd, ...rate(nd) });
   });
-  { const nd = build(-1); opts.push({ yi: -1, nd, ...rate(nd) }); }
-  opts.sort((a, b) => a.s - b.s);
-  return { opts };
+  if (t < c){
+    D.exercises.forEach((e, ei) => {
+      if (!wOf(e.name)) return;
+      days.forEach((K, ki) => {
+        if (ki === d || has(ki, e.name)) return;
+        { const nd = deep(days), [x] = nd[d].exercises.splice(ei, 1); nd[ki].exercises.push(x); out.push({ nd, t: 'Flyt ' + e.name + ' til ' + dn(ki) }); }
+        K.exercises.forEach((y, yi) => {
+          if (has(d, y.name, ei)) return;
+          const nd = deep(days), x = nd[d].exercises[ei]; nd[d].exercises[ei] = nd[ki].exercises[yi]; nd[ki].exercises[yi] = x;
+          out.push({ nd, t: 'Byt ' + e.name + ' med ' + y.name + ' fra ' + dn(ki) });
+        });
+      });
+    });
+  } else {
+    days.forEach((K, ki) => {
+      if (ki === d) return;
+      K.exercises.forEach((y, yi) => {
+        if (!wOf(y.name) || has(d, y.name)) return;
+        { const nd = deep(days), [x] = nd[ki].exercises.splice(yi, 1); nd[d].exercises.push(x); out.push({ nd, t: 'Flyt ' + y.name + ' fra ' + dn(ki) + ' hertil' }); }
+        D.exercises.forEach((e, ei) => {
+          if (has(ki, e.name, yi)) return;
+          const nd = deep(days), x = nd[d].exercises[ei]; nd[d].exercises[ei] = nd[ki].exercises[yi]; nd[ki].exercises[yi] = x;
+          out.push({ nd, t: 'Byt ' + e.name + ' med ' + y.name + ' fra ' + dn(ki) });
+        });
+      });
+    });
+  }
+  // Lavest score først. Rammer den ikke målet præcist, koster det meget. En muskel, der mister en session, koster også meget.
+  // Derefter: andre musklers sæt pr. session og pr. uge, om ugens sæt for musklen selv ændrer sig, om muskler trænes
+  // tungt på sessioner lige efter hinanden, og om sessionerne bliver skæve i antal øvelser.
+  const base = draftMuscles(), bAdj = base.map(r => adjLoad(r, days));
+  const spread = ds => { const a = ds.map(x => x.exercises.length); return Math.max(...a) - Math.min(...a); }, bImb = spread(days);
+  const res = [];
+  out.forEach(o => {
+    const a = draftMuscles(o.nd), r = a.find(x => x.name === m).by[D._id] || 0, err = Math.abs(r - t);
+    if (err >= Math.abs(c - t) - 1e-9) return;
+    let s = 30 * err; const ch = [];
+    a.forEach((x, i) => {
+      const b = base[i]; let dc = 0;
+      days.forEach(dd => { dc += Math.abs((x.by[dd._id] || 0) - (b.by[dd._id] || 0)); });
+      const dt = Math.abs(x.sets - b.sets);
+      if (x.freq < b.freq) s += 8 * (b.freq - x.freq);
+      // For musklen selv: ugens sæt må gerne blive, men det koster lidt at rykke dens sæt på andre sessioner
+      s += x.name === m ? 1.5 * dt + 0.5 * (dc - Math.abs(r - c)) : dc + 2 * dt;
+      s += adjLoad(x, o.nd) - bAdj[i];
+      if (dc || dt) ch.push({ name: x.name, b, a: x, lost: x.freq < b.freq, gained: x.freq > b.freq });
+    });
+    s += 2 * Math.max(0, spread(o.nd) - bImb);
+    res.push({ ...o, s, r, err, ch });
+  });
+  return res.sort((p, q) => p.s - q.s);
 }
-function mvPaint(){
-  const body = document.getElementById('mvBody'); if (!body || !mv) return;
-  const { m, src, tgt } = mv, sd = draft.days[src], td = draft.days[tgt], srcs = moveSources(m, src);
-  const X = sd.exercises[mv.ei], r = mvOptions();
-  const lab = i => { const mm = dayNm(draft.days[i]).match(/(\S+)$/); return mm && mm[1].length <= 3 ? mm[1] : String(i + 1); };
-  let h = '<h3>Flyt ' + esc(m) + '</h3><div class="sub">Fra ' + esc(dayNm(sd)) + ' til ' + esc(dayNm(td)) + '</div>';
-  if (srcs.length > 1) h += '<div class="pklbl">Øvelse, der flyttes</div><div class="mvsrc">' + srcs.map(s =>
-    '<button class="pkc' + (s.ei === mv.ei ? ' on' : '') + '" data-a="mvSrc" data-e="' + s.ei + '">' + esc(s.name) + ' · ' + s.sets + (s.prim ? '' : ' × ½') + '</button>').join('') + '</div>';
-  if (r.blocked) { modalHtml(h + '<div class="pknote">' + esc(r.blocked) + (srcs.length > 1 ? ' Vælg en anden øvelse ovenfor.' : '') + '</div><button class="secondary" data-a="closeModal">Luk</button>'); return; }
-  h += '<div class="pklbl">Hvad skal ' + esc(dayNm(sd)) + ' have i stedet for ' + esc(X.name) + '?</div>';
-  const shown = mv.all ? r.opts : r.opts.slice(0, 3);
-  h += shown.map((o, k) => {
-    const t = o.yi < 0 ? 'Flyt uden at bytte' : 'Byt med ' + o.y;
-    const s = o.yi < 0 ? dayNm(sd) + ' får ' + (sd.exercises.length - 1) + ' øvelser, ' + dayNm(td) + ' får ' + (td.exercises.length + 1)
-                       : o.y + ' (' + o.sets + ' sæt) flyttes til ' + dayNm(sd);
-    const cell = (v, extra) => '<span class="mvc q' + hmLevel(v) + '" title="' + fmtN(v) + ' sæt"' + (extra || '') + '></span>';
-    const rows = '<div class="mvr hd"><span></span><span>' + esc(lab(src)) + '</span><span>' + esc(lab(tgt)) + '</span><span></span><span>' + esc(lab(src)) + '</span><span>' + esc(lab(tgt)) + '</span></div>' +
-      o.rowsCh.map(c => '<div class="mvr"><span>' + esc(c.name) + (c.lost ? ' <em>mister en session</em>' : c.gained ? ' <em class="up">får en session mere</em>' : '') + '</span>' +
-        cell(c.bs) + cell(c.bt) + '<span class="ar">→</span>' + cell(c.as) + cell(c.at) + '</div>').join('');
-    return '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="mvGo" data-y="' + o.yi + '"><span class="t">' + esc(t) + (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span>' +
-      '<span class="s">' + esc(s) + '</span>' + rows + '</button>';
-  }).join('');
-  if (!mv.all && r.opts.length > 3) h += '<button class="pknew" data-a="mvAll">Vis alle ' + r.opts.length + ' muligheder</button>';
+function csEffHtml(o){
+  const days = draft.days, ch = o.ch.slice().sort((x, y) => (y.name === cs.m) - (x.name === cs.m));
+  const cols = days.map((dd, i) => i).filter(i => ch.some(c => (c.a.by[days[i]._id] || 0) !== (c.b.by[days[i]._id] || 0)));
+  const wk = ch.some(c => c.a.sets !== c.b.sets);
+  const cell = (b, a) => b === a ? '<span class="eq">' + half(a) + '</span>' : '<b>' + half(b) + ' → ' + half(a) + '</b>';
+  let h = '<table class="cseff"><tr><th></th>' + cols.map(i => '<th>' + esc(dayNm(days[i])) + '</th>').join('') + (wk ? '<th>Uge</th>' : '') + '</tr>';
+  ch.forEach(c => {
+    h += '<tr' + (c.name === cs.m ? ' class="me"' : '') + '><td>' + esc(c.name) +
+      (c.lost ? '<em>mister en session</em>' : c.gained ? '<em class="up">får en session mere</em>' : '') + '</td>' +
+      cols.map(i => '<td>' + cell(c.b.by[days[i]._id] || 0, c.a.by[days[i]._id] || 0) + '</td>').join('') +
+      (wk ? '<td>' + cell(c.b.sets, c.a.sets) + '</td>' : '') + '</tr>';
+  });
+  return h + '</table>';
+}
+function csPaint(){
+  const body = document.getElementById('csBody'); if (!body || !cs) return;
+  const { m, d, c, t } = cs, D = draft.days[d], srcs = cellSources(m, d);
+  let h = '<h3>' + esc(m) + '</h3><div class="sub">' + esc(dayNm(D)) + '</div>';
+  h += '<div class="cst"><button class="btn" data-a="csStep" data-v="-1"' + (t <= 0 ? ' disabled' : '') + ' aria-label="Færre sæt">−</button>' +
+       '<div class="csn" aria-live="polite">' + (t === c ? '<b>' + half(c) + '</b>' : '<span>' + half(c) + ' →</span> <b>' + half(t) + '</b>') + '<small>sæt</small></div>' +
+       '<button class="btn" data-a="csStep" data-v="1"' + (t >= 20 ? ' disabled' : '') + ' aria-label="Flere sæt">+</button></div>';
+  h += '<div class="pklbl">Kommer fra</div>' + (srcs.length ? '<div class="cssrc">' + srcs.map(s => '<div><span>' + esc(s.name) + '</span><span>' + s.sets + ' sæt' + (s.prim ? '' : ' × ½') + '</span></div>').join('') + '</div>'
+       : '<div class="pknote" style="margin:0">Ingen øvelser på ' + esc(dayNm(D)) + ' rammer ' + esc(m) + '.</div>');
+  cs.res = [];
+  if (t === c) h += '<div class="pknote">Tryk − eller + for at vælge, hvor mange sæt ' + esc(m) + ' skal have på ' + esc(dayNm(D)) + '.</div>';
+  else {
+    const res = cs.res = csCandidates(), shown = cs.all ? res : res.slice(0, 3);
+    const addBtn = '<button class="pknew" data-a="csAdd">+ Tilføj en ny øvelse til ' + esc(dayNm(D)) + '</button>';
+    // Trænes musklen slet ikke på sessionen, er en ny øvelse det mest oplagte, så den står først
+    if (t > c && !c) h += addBtn;
+    h += '<div class="pklbl">' + (t > c && !c ? 'Eller flyt en øvelse' : 'Forslag') + '</div>';
+    if (!res.length) h += '<div class="pknote" style="margin:0">Ingen enkelt ændring i programmet giver det. Prøv et andet tal' + (t > c ? ', eller tilføj en ny øvelse.' : '.') + '</div>';
+    h += shown.map((o, k) => '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="csGo" data-k="' + k + '"><span class="t">' + esc(o.t) + (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span>' +
+      (o.err ? '<span class="s">Giver ' + half(o.r) + ' i stedet for ' + half(t) + '</span>' : '') + csEffHtml(o) + '</button>').join('');
+    if (!cs.all && res.length > 3) h += '<button class="pknew" data-a="csMore">Vis alle ' + res.length + ' forslag</button>';
+    if (t > c && c) h += addBtn;
+  }
   h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Luk</button>';
-  modalHtml(h);
+  body.innerHTML = h;
 }
-function modalHtml(h){ const b = document.getElementById('mvBody'); if (b) b.innerHTML = h; }
-function mvCommit(yi){
-  if (!mv) return;
-  const o = mvOptions().opts.find(x => x.yi === yi); if (!o) return;
-  const X = draft.days[mv.src].exercises[mv.ei], before = draftMuscles(), td = dayNm(draft.days[mv.tgt]);
-  snap(o.yi < 0 ? 'flyt ' + X.name : 'byt ' + X.name + ' og ' + o.y);
+// Trin på 1 sæt; står tallet på et halvt, går første tryk til nærmeste hele tal
+function csStep(v){
+  const t = cs.t, nt = t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v;
+  cs.t = Math.max(0, Math.min(20, nt)); cs.all = false; csPaint();
+}
+function csCommit(k){
+  const o = cs && cs.res[k]; if (!o) return;
+  const before = draftMuscles();
+  snap(o.t.charAt(0).toLowerCase() + o.t.slice(1));
   draft.days = o.nd;
-  const label = o.yi < 0 ? X.name + ' er flyttet til ' + td : X.name + ' ↔ ' + o.y;
-  mv = null; hmSel = null; closeModal(); syncDirty(); paintList(); showDiff(before); undoToast(label);
+  cs = null; closeModal(); syncDirty(); paintList(); showDiff(before); undoToast(o.t);
 }
 
 // ---------- træk for at flytte (programeditor) ----------
@@ -1815,7 +1869,7 @@ function showNewForm(){
     '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
-function closeModal(){ pk = null; mv = null; document.getElementById('modal').innerHTML = ''; }
+function closeModal(){ pk = null; cs = null; document.getElementById('modal').innerHTML = ''; }
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
@@ -2010,19 +2064,14 @@ document.addEventListener('click', async ev => {
     case 'exAddP': openPicker({ mode: 'add', di: +el.dataset.d }); break;
     case 'exSwap': openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'musSheet': if (draft) openMusSheet(el.dataset.m); break;
-    case 'hmCell': {
-      if (!draft) break;
-      const m = el.dataset.m, di = +el.dataset.d, d = draft.days[di]; if (!d) break;
-      const row = draftMuscles().find(x => x.name === m), v = (row && row.by[d._id]) || 0;
-      if (hmSel && hmSel.m === m && hmSel.id !== d._id){ const src = hmSelDay(); hmSel = null; paintPmus(); if (src >= 0) openMove(m, src, di); break; }
-      if (hmSel && hmSel.m === m){ hmSel = null; paintPmus(); break; }
-      if (!v){ toast(m + ' trænes ikke på ' + dayNm(d) + '. Vælg først et farvet felt.'); break; }
-      hmSel = { m, id: d._id }; paintPmus(); break;
+    case 'hmCell': { if (!draft) break; const di = +el.dataset.d; if (draft.days[di]) openCell(el.dataset.m, di); break; }
+    case 'csStep': if (cs) csStep(+el.dataset.v); break;
+    case 'csMore': if (cs){ cs.all = true; csPaint(); } break;
+    case 'csGo': csCommit(+el.dataset.k); break;
+    case 'csAdd': {
+      if (!cs) break; const m = cs.m, d = cs.d; closeModal();
+      openPicker({ mode: 'muscle', di: -1, muscle: m }); pk.day = d; pk.dayManual = true; break;
     }
-    case 'hmCancel': hmSel = null; paintPmus(); break;
-    case 'mvSrc': mv.ei = +el.dataset.e; mv.all = false; mvPaint(); break;
-    case 'mvAll': mv.all = true; mvPaint(); break;
-    case 'mvGo': mvCommit(+el.dataset.y); break;
     case 'msSwap': closeModal(); openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'msAdd': closeModal(); openPicker({ mode: 'muscle', di: -1, muscle: el.dataset.m }); break;
     case 'pkChip': {

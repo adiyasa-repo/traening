@@ -1,6 +1,6 @@
 // Netværk først, gemt kopi hvis der ikke er forbindelse. Kald til Google (data) går altid udenom.
 // cache: 'no-cache' spørger serveren hver gang, så en ny version vises med det samme i stedet for efter op til 10 minutter.
-const C = 'traening-v22';
+const C = 'traening-v23';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png']))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())
