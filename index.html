@@ -338,6 +338,65 @@
   .msg{padding:30px 10px;text-align:center;color:var(--muted)}
   .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--card3);border:1px solid var(--line);padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:20;box-shadow:0 10px 30px -10px #000}
   .toast.gold{background:#3a2c08;border-color:#7a5a12;color:#fde68a}
+
+  /* programeditor: byt, vælger, fortryd */
+  .pkt .grow{flex:1;min-width:0}
+  .fin .cap{font-size:12px;color:var(--dim);margin:12px 2px 0}
+  .pex .swapnm{display:block;text-align:left;padding:6px 0}
+  .swapnm .nw{white-space:nowrap}
+  .swi{display:inline-block;width:14px;height:14px;color:var(--dim);vertical-align:-2px;margin-left:6px}
+  .pex.hl{animation:hlrow 1.7s ease}
+  @keyframes hlrow{0%,35%{background:#1b2a47}100%{background:var(--card)}}
+  .mr[data-a]{cursor:pointer}
+  .ebar .undob{width:42px;padding:0;justify-content:center;flex:none}
+  .ebar .undob svg{width:20px;height:20px}
+  .ebar .undob:disabled{opacity:.3}
+  .ebar .st[data-a]{cursor:pointer}
+  .ebar .st .chn{color:#9cc0ff;font-weight:650;white-space:nowrap}
+  .toast.undo{display:flex;align-items:center;gap:14px;padding:7px 7px 7px 16px;width:max-content;max-width:calc(100vw - 24px)}
+  .toast.undo span{min-width:0}
+  .toast.undo button{flex:none;height:34px;padding:0 12px;border-radius:9px;background:#1b2a47;color:#cfe0ff;font-weight:700}
+  .chlist{margin:14px 0 4px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .chlist div{padding:11px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
+  .chlist div:first-child{border-top:0}
+  .sheet.pk{height:88vh}
+  .pkh{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+  .pkt{display:flex;align-items:flex-start;gap:10px}
+  .pkt h3{margin:2px 0 0;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+  .pkq{display:block;width:100%;height:44px;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:0 14px;font-size:16px}
+  .pkq:focus{outline:none;border-color:var(--accent)}
+  .pkchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -14px 0;padding:0 14px}
+  .pkchips::-webkit-scrollbar{display:none}
+  .pkc{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:13.5px;font-weight:650;white-space:nowrap}
+  .pkc.on{background:#1b2a47;border-color:#3a5fa8;color:#cfe0ff}
+  .pkc.off{opacity:.4}
+  .pklist{flex:1;min-height:0;overflow:auto;padding:0 14px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .pkg{font-size:12.5px;color:var(--dim);font-weight:700;margin:16px 2px 2px}
+  .pkr{border-bottom:1px solid var(--line)}
+  .pkb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;width:100%;text-align:left;padding:12px 2px}
+  .pkb .n{font-weight:650;font-size:15px;line-height:1.3}
+  .pkb .h{font-size:12.5px;color:var(--muted);white-space:nowrap;padding-top:2px}
+  .pkb .m{grid-column:1/-1;font-size:13px;color:var(--muted)}
+  .pkb .m b{color:#9cc0ff;font-weight:650}
+  .pkb .in{grid-column:1/-1;font-size:12.5px;color:var(--dim)}
+  .pkr.dis .pkb{opacity:.45;cursor:default}
+  .pkr.sel .pkb .n{color:#cfe0ff}
+  .pkpv{margin:0 0 14px;padding:12px;border-radius:14px;background:var(--card2);border:1px solid #3a5fa8}
+  .pkhist{font-size:13px;color:var(--muted);line-height:1.4}
+  .pklbl{font-size:12.5px;color:var(--dim);font-weight:700;margin:14px 0 6px}
+  .pkdays{display:flex;flex-wrap:wrap;gap:6px}
+  .pkrow2{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+  .pkln{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
+  .pkln span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .pkln i{font-style:normal;font-weight:700} .pkln i.up{color:#9cc0ff} .pkln i.dn{color:var(--muted)}
+  .pknote{font-size:13.5px;color:var(--muted);margin-top:10px}
+  .pkpv .primary{margin-top:14px;height:48px}
+  .pknew{display:block;width:100%;margin:16px 0 0;height:46px;border-radius:12px;border:1px dashed var(--line);color:#9cc0ff;font-weight:650}
+  .msday{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .msh{display:flex;justify-content:space-between;padding:10px 14px;background:var(--card2);font-size:14px;font-weight:650}
+  .msex{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:11px 14px;border-top:1px solid var(--line);font-size:14.5px}
+  .msex span:last-child{color:var(--muted);white-space:nowrap}
+  .msnone{padding:11px 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -363,12 +422,13 @@ const KEY = (() => {
 })();
 const LS_STATE = 'traening.state.v1';
 const LS_BOOT = 'traening.boot.v1';
+const LS_DRAFT = 'traening.draft.v1';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
-let draftBase = [], stickPast = false;
+let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null;
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
@@ -1028,6 +1088,7 @@ function openEditEx(name){
 document.addEventListener('input', ev => {
   const el = ev.target;
   if (el.id === 'exQ'){ exQ = el.value; paintList(); }
+  if (el.id === 'pkq' && pk){ pk.q = el.value; pk.sel = ''; pk.form = false; pkPaint(); }
   if (el.id === 'logQ'){ logQ = el.value; clearTimeout(logTimer); logTimer = setTimeout(() => loadLog(true), 450); }
 });
 
@@ -1037,7 +1098,7 @@ async function loadProgs(){
   progBusy = true; paintList();
   try { const r = await call('getPrograms'); progs = r.programs; progActive = r.active; }
   catch(e){ toast('Kunne ikke hente programmerne – tjek forbindelsen'); if (!progs) progs = []; }
-  progBusy = false; paintList();
+  progBusy = false; restoreDraft(); paintList();
 }
 const daySets = d => d.exercises.reduce((a, e) => a + (+e.sets || 0), 0);
 function progListHtml(){
@@ -1073,7 +1134,9 @@ function draftHtml(){
       h += '<div class="pexlist" data-d="' + di + '">';
       day.exercises.forEach((e, ei) => {
         h += '<div class="pex" data-d="' + di + '" data-e="' + ei + '">' + '<span class="grip" data-grip="ex" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
-          '<div class="nm">' + esc(e.name) + '</div>' +
+          '<button class="nm swapnm" data-a="exSwap" data-d="' + di + '" data-e="' + ei + '" aria-label="Byt ' + esc(e.name) + '">' +
+          (w => esc(w.slice(0, -1).join(' ')) + (w.length > 1 ? ' ' : '') + '<span class="nw">' + esc(w[w.length - 1]))(e.name.split(' ')) +
+          '<svg class="swi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/></svg></span></button>' +
           '<div class="stepper"><button data-a="setDec" data-d="' + di + '" data-e="' + ei + '" aria-label="Færre sæt"' + (e.sets <= 1 ? ' disabled' : '') + '>−</button>' +
           '<b id="sv' + di + '_' + ei + '">' + e.sets + '</b>' +
           '<button data-a="setInc" data-d="' + di + '" data-e="' + ei + '" aria-label="Flere sæt"' + (e.sets >= 20 ? ' disabled' : '') + '>+</button></div>' +
@@ -1091,12 +1154,15 @@ function draftHtml(){
       '<button class="secondary" data-a="copyProg">Lav en kopi</button>' +
       (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>') + '</div>';
   }
-  h += '<div class="ebar"><div class="ebar-in"><div class="st" id="ebarSt">' + ebarStatus() + '</div>' +
+  h += '<div class="ebar"><div class="ebar-in"><button class="btn ghost undob" data-a="undo" aria-label="Fortryd seneste ændring"' + (undoStack.length ? '' : ' disabled') + '>' +
+       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>' +
+       '<div class="st" id="ebarSt" data-a="changes" role="button" tabindex="0">' + ebarStatus() + '</div>' +
        '<button class="btn save" data-a="saveProg"' + (draftDirty || !d.oldName ? '' : ' disabled') + '>Gem</button></div></div>';
   return h;
 }
 function ebarStatus(diff){
-  const s = draftDirty || !draft.oldName ? '<b>Ikke gemt</b>' : 'Alt er gemt';
+  const n = draft ? draftChanges().length : 0;
+  const s = !draftDirty ? 'Alt er gemt' : '<b>Ikke gemt</b>' + (n ? ' · <span class="chn">' + n + (n === 1 ? ' ændring' : ' ændringer') + ' ›</span>' : '');
   return s + (diff ? '<span class="df">' + esc(diff) + '</span>' : '');
 }
 // Vis hvad den seneste ændring gjorde ved musklerne, fx "Quads +2 · Glutes +1"
@@ -1108,17 +1174,10 @@ function showDiff(before){
   clearTimeout(diffTimer);
   diffTimer = setTimeout(() => { const s = document.getElementById('ebarSt'); if (s && draft) s.innerHTML = ebarStatus(); if (draft) paintPmus(); }, 3500);
 }
-function markDirty(){
-  if (draftDirty) return;
-  draftDirty = true;
-  const b = document.querySelector('[data-a="saveProg"]'); if (b) b.disabled = false;
-  const k = document.querySelector('[data-a="progBack"]'); if (k) k.textContent = 'Kassér';
-  const s = document.getElementById('ebarSt'); if (s) s.innerHTML = ebarStatus();
-}
-function draftMuscles(){
+function draftMuscles(list){
   const mm = {}; boot.exercises.forEach(e => { mm[e.name] = [e.muscle, e.m2, e.m3]; });
   const sets = {}, days = {};
-  draft.days.forEach((d, di) => d.exercises.forEach(e => {
+  (list || draft.days).forEach((d, di) => d.exercises.forEach(e => {
     (mm[e.name] || []).forEach((m, i) => {
       if (!m) return;
       sets[m] = (sets[m] || 0) + (+e.sets || 0) * (i ? 0.5 : 1);
@@ -1130,9 +1189,9 @@ function draftMuscles(){
 function pmusHtml(flash){
   const rows = draftMuscles(), fl = flash || [], half = Math.ceil(rows.length / 2);
   const col = list => '<div><div class="mr mh"><span></span><span>Sæt</span><span>Dage</span></div>' + list.map(r =>
-    '<div class="mr' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '</span></div>').join('') + '</div>';
+    '<div class="mr' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-a="musSheet" data-m="' + esc(r.name) + '" role="button" tabindex="0"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '</span></div>').join('') + '</div>';
   return '<div class="mhd">Sæt pr. muskel</div><div class="mtab">' + col(rows.slice(0, half)) + col(rows.slice(half)) + '</div>' +
-    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt.</div>';
+    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt. Tryk på en muskel for at se, hvor sættene kommer fra.</div>';
 }
 // Kun muskler, der er ændret siden programmet blev åbnet (eller sidst gemt)
 function changedMuscles(){
@@ -1144,7 +1203,7 @@ function mbarHtml(flash){
   const fl = flash || [], sign = v => (v > 0 ? '+' : '−') + fmtN(Math.abs(v));
   return changedMuscles().map(r => {
     const ds = r.sets - r.b.sets, df = r.freq - r.b.freq;
-    return '<span class="mchip' + (fl.includes(r.name) ? ' flash' : '') + '" data-m="' + esc(r.name) + '">' + esc(r.name) +
+    return '<span class="mchip' + (fl.includes(r.name) ? ' flash' : '') + '" data-a="musSheet" data-m="' + esc(r.name) + '" role="button" tabindex="0">' + esc(r.name) +
       ' <b>' + fmtN(r.sets) + ' sæt</b>' + (ds ? ' <i class="' + (ds > 0 ? 'up' : 'dn') + '">' + sign(ds) + '</i>' : '') +
       (df ? ' · ' + r.freq + (r.freq === 1 ? ' dag' : ' dage') + ' <i class="' + (df > 0 ? 'up' : 'dn') + '">' + sign(df) + '</i>' : '') + '</span>';
   }).join('');
@@ -1169,11 +1228,11 @@ function attachStick(){
   stickObs.observe(pm);
 }
 function openDraft(p, asNew){
-  draft = { oldName: asNew ? null : p.name, name: p.name, days: JSON.parse(JSON.stringify(p.days)) };
-  draftBase = null; draftBase = draftMuscles();
-  draftDirty = !!asNew; openDay = asNew ? 0 : -1; paintList(); window.scrollTo(0, 0);
+  draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)) };
+  draftOrig = deep(draft); undoStack = [];
+  draftBase = draftMuscles(draftOrig.days);
+  openDay = asNew ? 0 : -1; syncDirty(); paintList(); window.scrollTo(0, 0);
 }
-function dirty(){ if (!draftDirty){ draftDirty = true; paintList(); } }
 function uniqueName(base){
   let n = base, i = 2;
   while ((progs || []).some(p => p.name.toLowerCase() === n.toLowerCase())) n = base + ' ' + i++;
@@ -1184,17 +1243,6 @@ function openProgPicker(){
   modal('<h3>Vælg program</h3><div class="sub">Træning viser dagene fra det program, du vælger.</div><div class="rows" style="margin-top:14px">' +
     ps.names.map(n => '<button data-a="setProg" data-n="' + esc(n) + '"><span class="t">' + esc(n) + '</span><span class="s">' + (n === ps.active ? 'Aktivt' : '') + '</span></button>').join('') +
     '</div><button class="secondary" data-a="goProgs">Rediger programmer</button><button class="secondary" data-a="closeModal">Luk</button>');
-}
-function openExPickerP(di){
-  modal('<h3>Tilføj øvelse</h3><input class="search" id="pq" placeholder="Søg øvelse" autocomplete="off" style="margin-top:12px">' +
-    '<div class="rows" id="plist"></div><button class="secondary" data-a="closeModal">Luk</button>');
-  const draw = () => {
-    const q = document.getElementById('pq').value.trim().toLowerCase();
-    document.getElementById('plist').innerHTML = boot.exercises.filter(e => !q || e.name.toLowerCase().includes(q)).slice(0, 60).map(e =>
-      '<button data-a="exPickP" data-d="' + di + '" data-n="' + esc(e.name) + '"><span class="t">' + esc(e.name) + '</span><span class="s">' + esc(e.muscle) + '</span></button>').join('') ||
-      '<div class="msg">Ingen øvelser – opret den under Øvelser</div>';
-  };
-  document.getElementById('pq').addEventListener('input', draw); draw();
 }
 document.addEventListener('input', ev => {
   const el = ev.target, f = el.dataset && el.dataset.pf; if (!f || !draft) return;
@@ -1207,7 +1255,7 @@ document.addEventListener('input', ev => {
     if (f === 'rmin') ex.repMin = v === '' ? null : parseInt(v, 10);
     if (f === 'rmax') ex.repMax = v === '' ? null : parseInt(v, 10);
   }
-  markDirty();
+  syncDirty();
 });
 function draftError(){
   if (!draft.name.trim()) return 'Giv programmet et navn';
@@ -1220,6 +1268,292 @@ function draftError(){
     }
   }
   return '';
+}
+
+// ---------- programeditor: kladde, fortryd og ændringer ----------
+// Kladden sammenlignes med det gemte program (draftOrig). Dage og øvelser har et internt _id,
+// så ændringslisten kan se forskel på et byt, en flytning og en ny øvelse. _id sendes ikke til arket.
+const deep = o => JSON.parse(JSON.stringify(o));
+function tagIds(days){
+  days.forEach(d => { if (!d._id) d._id = 'd' + uid(); d.exercises.forEach(e => { if (!e._id) e._id = 'e' + uid(); }); });
+  return days;
+}
+const dayNm = d => (d.name || '').trim() || 'Dag uden navn';
+function draftChanges(){
+  if (!draft || !draftOrig) return [];
+  const out = [], o = draftOrig, d = draft, od = {}, nd = {}, oe = {}, ne = {};
+  o.days.forEach(x => { od[x._id] = x; x.exercises.forEach(e => { oe[e._id] = { e, day: x }; }); });
+  d.days.forEach(x => { nd[x._id] = x; x.exercises.forEach(e => { ne[e._id] = { e, day: x }; }); });
+  const curName = id => nd[id] ? dayNm(nd[id]) : dayNm(od[id]);
+  if ((o.name || '').trim() !== (d.name || '').trim()) out.push('Navn: ' + o.name.trim() + ' → ' + d.name.trim());
+  d.days.forEach(x => {
+    if (!od[x._id]) out.push('Ny dag: ' + dayNm(x));
+    else if (dayNm(od[x._id]) !== dayNm(x)) out.push('Dag omdøbt: ' + dayNm(od[x._id]) + ' → ' + dayNm(x));
+  });
+  o.days.forEach(x => { if (!nd[x._id]) out.push('Dag fjernet: ' + dayNm(x)); });
+  const keptO = o.days.filter(x => nd[x._id]).map(x => x._id).join(), keptN = d.days.filter(x => od[x._id]).map(x => x._id).join();
+  if (keptO !== keptN) out.push('Dagene har fået en ny rækkefølge');
+  d.days.forEach(x => x.exercises.forEach(e => {
+    const was = oe[e._id], where = ' (' + dayNm(x) + ')';
+    if (!was){ out.push('Tilføjet: ' + e.name + where); return; }
+    if (was.e.name !== e.name) out.push('Byttet: ' + was.e.name + ' → ' + e.name + where);
+    if (was.day._id !== x._id) out.push('Flyttet: ' + e.name + ' fra ' + curName(was.day._id) + ' til ' + dayNm(x));
+    if (+was.e.sets !== +e.sets) out.push(e.name + where + ': ' + was.e.sets + ' → ' + e.sets + ' sæt');
+  }));
+  o.days.forEach(x => { if (nd[x._id]) x.exercises.forEach(e => { if (!ne[e._id]) out.push('Fjernet: ' + e.name + ' (' + curName(x._id) + ')'); }); });
+  d.days.forEach(x => {
+    if (!od[x._id]) return;
+    const a = od[x._id].exercises.map(e => e._id).filter(id => ne[id] && ne[id].day._id === x._id).join();
+    const b = x.exercises.map(e => e._id).filter(id => oe[id] && oe[id].day._id === x._id).join();
+    if (a !== b) out.push('Ny rækkefølge i ' + dayNm(x));
+  });
+  return out;
+}
+function persistDraft(){
+  if (draft && draftDirty) lsSet(LS_DRAFT, { d: draft, o: draftOrig, od: openDay, t: Date.now() });
+  else { try { localStorage.removeItem(LS_DRAFT); } catch(e){} }
+}
+// Henter en kladde, der ikke blev gemt (fx hvis browseren blev lukket midt i en redigering)
+function restoreDraft(){
+  if (draft) return;
+  const sd = lsGet(LS_DRAFT); if (!sd || !sd.d || !sd.o) return;
+  draft = sd.d; draftOrig = sd.o; undoStack = []; openDay = typeof sd.od === 'number' ? sd.od : -1;
+  draftBase = draftMuscles(draftOrig.days);
+  syncDirty();
+  if (draftDirty) toast('Din kladde er hentet frem – den er ikke gemt endnu');
+  else { draft = null; draftOrig = null; persistDraft(); }
+}
+// Opdaterer alt, der afhænger af om kladden er ændret, uden at tegne editoren forfra
+function syncDirty(){
+  if (!draft) { persistDraft(); return; }
+  draftDirty = !draft.oldName || draftChanges().length > 0;
+  const b = document.querySelector('[data-a="saveProg"]'); if (b) b.disabled = !draftDirty;
+  const k = document.querySelector('[data-a="progBack"]'); if (k && !k.dataset.sure) k.textContent = draftDirty ? 'Kassér' : '‹ Programmer';
+  const s = document.getElementById('ebarSt'); if (s) s.innerHTML = ebarStatus();
+  const u = document.querySelector('.ebar [data-a="undo"]'); if (u) u.disabled = !undoStack.length;
+  persistDraft();
+}
+// Gemmer et øjebliksbillede før en ændring. Flere tryk på samme stepper lige efter hinanden bliver ét skridt.
+function snap(label, key){
+  const last = undoStack[undoStack.length - 1], now = Date.now();
+  if (key && last && last.key === key && now - last.t < 2500){ last.t = now; return; }
+  undoStack.push({ days: deep(draft.days), name: draft.name, openDay, label, key: key || '', t: now });
+  if (undoStack.length > 60) undoStack.shift();
+}
+function undo(){
+  const u = undoStack.pop(); if (!u || !draft) return;
+  document.querySelectorAll('.toast.undo').forEach(t => t.remove());
+  const before = draftMuscles();
+  draft.days = u.days; draft.name = u.name; openDay = u.openDay;
+  syncDirty(); paintList(); showDiff(before);
+  toast('Fortrudt: ' + u.label);
+}
+function undoToast(text){
+  document.querySelectorAll('.toast.undo').forEach(t => t.remove());
+  const el = document.createElement('div'); el.className = 'toast undo';
+  el.innerHTML = '<span>' + esc(text) + '</span><button data-a="undo">Fortryd</button>';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 5000);
+}
+function flashRow(di, ei){
+  const r = document.querySelector('.pex[data-d="' + di + '"][data-e="' + ei + '"]'); if (!r) return;
+  r.classList.add('hl'); setTimeout(() => r.classList.remove('hl'), 1700);
+  return r;
+}
+function openChanges(){
+  const ch = draftChanges();
+  if (!ch.length){ if (undoStack.length) toast('Ingen ændringer i forhold til det gemte program'); return; }
+  modal('<h3>Ikke gemte ændringer</h3><div class="sub">' + esc(draft.name) + ' · ' + ch.length + (ch.length === 1 ? ' ændring' : ' ændringer') + '</div>' +
+    '<div class="chlist">' + ch.map(c => '<div>' + esc(c) + '</div>').join('') + '</div>' +
+    '<button class="primary" data-a="saveProgM">Gem programmet</button>' +
+    (undoStack.length ? '<button class="secondary" data-a="undoM">Fortryd sidste ændring</button>' : '') +
+    (draft.oldName ? '<button class="secondary" data-a="discardM">Kassér alle ændringer</button>' : '') +
+    '<button class="secondary" data-a="closeModal">Luk</button>');
+}
+
+// ---------- øvelsesvælger (byt, tilføj, tilføj til en muskel) ----------
+const exInfo = n => boot.exercises.find(e => e.name === n);
+const exMus = e => e ? [e.muscle, e.m2, e.m3].filter(Boolean) : [];
+const lastDate = n => (boot.stats[n] && boot.stats[n].last.date) || '';
+function bestSet(sets){ return sets.reduce((a, s) => e1rm(s[0], s[1]) > e1rm(a[0], a[1]) ? s : a); }
+// Kort navn på dage, fx "FULLBODY 2 og 4" når alle dage hedder "FULLBODY n"
+function daysTxt(idx){
+  const names = draft.days.map(dayNm), pick = idx.map(i => names[i]);
+  const m = names.map(n => n.match(/^(.*\s)(\S+)$/));
+  if (pick.length > 1 && m.every(x => x && x[1] === m[0][1])) return m[0][1] + idx.map(i => m[i][2]).join(' og ');
+  return pick.join(' og ');
+}
+function pkOld(){ return pk.mode === 'swap' ? draft.days[pk.di].exercises[pk.ei] : null; }
+function pkTargetDay(){ return pk.mode === 'muscle' ? pk.day : pk.di; }
+function inDays(name){ const r = []; draft.days.forEach((d, i) => { if (d.exercises.some(e => e.name === name)) r.push(i); }); return r; }
+function openPicker(o){
+  const old = o.mode === 'swap' ? draft.days[o.di].exercises[o.ei] : null, oi = old && exInfo(old.name);
+  pk = { mode: o.mode, di: o.di, ei: o.ei, muscle: o.muscle || '', q: '', sel: '', form: false, dayManual: false, day: o.di >= 0 ? o.di : 0,
+         chip: o.mode === 'swap' ? (oi ? 'like' : 'all') : o.mode === 'muscle' ? o.muscle : 'all',
+         sets: old ? +old.sets || 2 : (() => { const l = (draft.days[o.di] || { exercises: [] }).exercises.slice(-1)[0]; return l ? +l.sets || 2 : 2; })() };
+  const title = o.mode === 'swap' ? 'Byt ' + old.name : o.mode === 'muscle' ? 'Tilføj øvelse til ' + o.muscle : 'Tilføj øvelse';
+  const sub = o.mode === 'swap' ? dayNm(draft.days[o.di]) + ' · ' + old.sets + ' sæt' : o.mode === 'muscle' ? 'Du vælger dagen, når du har valgt øvelsen' : dayNm(draft.days[o.di]);
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet pk">' +
+    '<div class="pkh"><div class="pkt"><div class="grow"><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div></div>' +
+    '<button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<input class="pkq" id="pkq" placeholder="Søg øvelse eller muskel" autocomplete="off" enterkeyhint="search">' +
+    '<div class="pkchips" id="pkchips"></div></div>' +
+    '<div class="pklist" id="pklist"></div></div></div>';
+  pkPaint();
+}
+function pkChipsHtml(){
+  const old = pkOld(), oi = old && exInfo(old.name), om = exMus(oi);
+  // Ved byt kommer den gamle øvelses muskler først; ved "tilføj til en muskel" står den muskel forrest
+  const first = pk.mode === 'muscle' ? [pk.muscle] : om, order = [...first, ...boot.muscles.filter(m => !first.includes(m))];
+  const chips = pk.mode === 'swap' ? (oi ? [['like', 'Ligner']] : []).concat(order.map(m => [m, m]), [['all', 'Alle']])
+              : pk.mode === 'muscle' ? [[order[0], order[0]], ['all', 'Alle']].concat(order.slice(1).map(m => [m, m]))
+              : [['all', 'Alle']].concat(order.map(m => [m, m]));
+  return chips.map(([v, t]) => '<button class="pkc' + (pk.chip === v ? ' on' : '') + (pk.q.trim() ? ' off' : '') + '" data-a="pkChip" data-c="' + esc(v) + '">' + esc(t) + '</button>').join('');
+}
+function pkGroups(){
+  const q = pk.q.trim().toLowerCase(), old = pkOld(), oi = old && exInfo(old.name);
+  const list = boot.exercises.filter(e => !old || e.name !== old.name);
+  const byRec = (a, b) => lastDate(b.name).localeCompare(lastDate(a.name)) || a.name.localeCompare(b.name);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  if (q) return [{ h: '', items: list.filter(e => e.name.toLowerCase().includes(q) || exMus(e).some(m => m.toLowerCase().includes(q))).sort(byName) }];
+  if (pk.chip === 'all') return [{ h: '', items: list.slice().sort(byName) }];
+  if (pk.chip === 'like' && oi){
+    const key = exMus(oi).slice().sort().join('|'), same = [], prim = [], also = [];
+    list.forEach(e => {
+      const m = exMus(e);
+      if (m.slice().sort().join('|') === key) same.push(e);
+      else if (e.muscle === oi.muscle) prim.push(e);
+      else if (m.includes(oi.muscle)) also.push(e);
+    });
+    return [{ h: 'Samme muskler', items: same.sort(byRec) }, { h: 'Samme primære muskel', items: prim.sort(byRec) }, { h: 'Rammer også ' + oi.muscle, items: also.sort(byRec) }];
+  }
+  const M = pk.chip;
+  return [{ h: M + ' som primær', items: list.filter(e => e.muscle === M).sort(byRec) },
+          { h: 'Rammer også ' + M, items: list.filter(e => e.muscle !== M && exMus(e).includes(M)).sort(byRec) }];
+}
+// En dag er låst, hvis øvelsen allerede er på den (ved byt tæller den gamle øvelse ikke med)
+function pkBlocked(name, di){
+  if (di < 0 || !draft.days[di]) return true;
+  return draft.days[di].exercises.some((e, i) => e.name === name && !(pk.mode === 'swap' && di === pk.di && i === pk.ei));
+}
+// Ved "tilføj til en muskel": vælg den dag, der giver musklen en dag mere, og ellers dagen med færrest øvelser
+function pkAutoDay(name){
+  const ok = draft.days.map((d, i) => i).filter(i => !pkBlocked(name, i));
+  if (!ok.length) return -1;
+  const M = pk.muscle, hits = i => draft.days[i].exercises.some(e => exMus(exInfo(e.name)).includes(M));
+  const fresh = ok.filter(i => !hits(i)), pool = fresh.length ? fresh : ok;
+  return pool.reduce((a, i) => draft.days[i].exercises.length < draft.days[a].exercises.length ? i : a, pool[0]);
+}
+function pkApply(name){
+  const nd = deep(draft.days);
+  if (pk.mode === 'swap'){ const e = nd[pk.di].exercises[pk.ei]; e.name = name; e.sets = pk.sets; }
+  else nd[pkTargetDay()].exercises.push({ name, sets: pk.sets });
+  return nd;
+}
+function pkPreviewHtml(name){
+  const di = pkTargetDay(), blocked = di < 0 || pkBlocked(name, di);
+  const st = boot.stats[name];
+  let h = '<div class="pkpv">';
+  h += '<div class="pkhist">' + (st ? 'Sidst ' + shortDate(st.last.date) + ': ' + esc(fmtSets(st.last.sets)) +
+       ' · PR ' + (s => fmtN(s[0]) + '×' + s[1])(bestSet(st.pr.sets)) + ' (' + shortDate(st.pr.date) + ')' : 'Aldrig lavet – ingen tidligere tal') + '</div>';
+  if (pk.mode === 'muscle'){
+    h += '<div class="pklbl">Tilføj til</div><div class="pkdays">' + draft.days.map((d, i) => {
+      const b = pkBlocked(name, i);
+      return '<button class="pkc' + (i === di ? ' on' : '') + (b ? ' off' : '') + '" data-a="pkDay" data-d="' + i + '"' + (b ? ' aria-disabled="true"' : '') + '>' + esc(dayNm(d)) + '</button>';
+    }).join('') + '</div>';
+  }
+  h += '<div class="pkrow2"><span class="pklbl" style="margin:0">Sæt</span><div class="stepper"><button data-a="pkSets" data-v="-1" aria-label="Færre sæt"' + (pk.sets <= 1 ? ' disabled' : '') + '>−</button><b>' + pk.sets +
+       '</b><button data-a="pkSets" data-v="1" aria-label="Flere sæt"' + (pk.sets >= 20 ? ' disabled' : '') + '>+</button></div></div>';
+  if (blocked){
+    h += '<div class="pknote">' + esc(name) + ' er allerede på ' + (di < 0 ? 'alle dage' : esc(dayNm(draft.days[di]))) + '.</div></div>';
+    return h;
+  }
+  const b = draftMuscles(), a = draftMuscles(pkApply(name)), sign = v => (v > 0 ? '+' : '−') + fmtN(Math.abs(v));
+  const lines = a.map((m, i) => ({ m, o: b[i] })).filter(x => x.m.sets !== x.o.sets || x.m.freq !== x.o.freq).map(({ m, o }) => {
+    const ds = m.sets - o.sets, df = m.freq - o.freq, du = n => n === 1 ? 'dag' : 'dage';
+    const sp = ds ? fmtN(o.sets) + ' → ' + fmtN(m.sets) + ' sæt <i class="' + (ds > 0 ? 'up' : 'dn') + '">' + sign(ds) + '</i>' : fmtN(m.sets) + ' sæt';
+    const dp = df ? ' · ' + o.freq + ' → ' + m.freq + ' ' + du(m.freq) + ' <i class="' + (df > 0 ? 'up' : 'dn') + '">' + sign(df) + '</i>' : '';
+    return '<div class="pkln"><span>' + esc(m.name) + '</span><span>' + sp + dp + '</span></div>';
+  });
+  h += '<div class="pklbl">' + (pk.mode === 'swap' ? 'Hvis du bytter' : 'Hvis du tilføjer') + '</div>' +
+       (lines.length ? lines.join('') : '<div class="pknote" style="margin:0">Ingen ændring i sæt eller dage pr. muskel.</div>');
+  h += '<button class="primary" data-a="pkGo">' + esc(pk.mode === 'swap' ? 'Byt til ' + name : 'Tilføj til ' + dayNm(draft.days[di])) + '</button></div>';
+  return h;
+}
+function pkRowHtml(e, M){
+  const ds = inDays(e.name), d = lastDate(e.name), sel = pk.sel === e.name;
+  const di = pkTargetDay(), dis = pk.mode !== 'muscle' && pkBlocked(e.name, di);
+  const mus = exMus(e).map(m => m === M ? '<b>' + esc(m) + '</b>' : esc(m)).join(' · ');
+  const inTxt = ds.length ? (pk.mode !== 'muscle' && ds.includes(di) ? 'Allerede på dagen' : 'Med i ' + daysTxt(ds)) : '';
+  return '<div class="pkr' + (sel ? ' sel' : '') + (dis ? ' dis' : '') + '" data-n="' + esc(e.name) + '">' +
+    '<button class="pkb"' + (dis ? '' : ' data-a="pkSel" data-n="' + esc(e.name) + '"') + ' aria-expanded="' + sel + '">' +
+    '<span class="n">' + esc(e.name) + '</span><span class="h">' + (d ? 'Sidst ' + shortDate(d) : 'Ny') + '</span>' +
+    '<span class="m">' + mus + '</span>' + (inTxt ? '<span class="in">' + esc(inTxt) + '</span>' : '') + '</button>' +
+    (sel ? pkPreviewHtml(e.name) : '') + '</div>';
+}
+function pkFormHtml(){
+  const old = pkOld(), oi = old && exInfo(old.name);
+  const def = boot.muscles.includes(pk.chip) ? pk.chip : oi ? oi.muscle : '';
+  const sel = (id, v, first) => '<select id="' + id + '"><option value="">' + first + '</option>' + boot.muscles.map(m => '<option' + (m === v ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select>';
+  return '<div class="pkform form2"><label style="margin-top:14px">Navn</label><input id="pkName" value="' + esc(pk.q.trim()) + '" autocomplete="off">' +
+    '<label>Primær muskel (tæller 1)</label>' + sel('pkM1', def, 'Vælg…') +
+    '<label>Sekundær (tæller ½)</label>' + sel('pkM2', '', 'Ingen') + '<label>Sekundær (tæller ½)</label>' + sel('pkM3', '', 'Ingen') +
+    '<button class="primary" data-a="pkCreate">Opret øvelse</button><button class="secondary" data-a="pkFormBack">Tilbage</button></div>';
+}
+function pkPaint(){
+  const c = document.getElementById('pkchips'), l = document.getElementById('pklist'); if (!c || !l) return;
+  c.innerHTML = pkChipsHtml();
+  if (pk.form){ l.innerHTML = pkFormHtml(); return; }
+  const M = boot.muscles.includes(pk.chip) && !pk.q.trim() ? pk.chip : pk.mode === 'muscle' ? pk.muscle : '';
+  const groups = pkGroups().filter(g => g.items.length), q = pk.q.trim();
+  let h = groups.map(g => (g.h ? '<div class="pkg">' + esc(g.h) + '</div>' : '') + g.items.map(e => pkRowHtml(e, M)).join('')).join('');
+  if (!groups.length) h = '<div class="msg">' + (q ? 'Ingen øvelser matcher "' + esc(q) + '"' : 'Ingen øvelser her') + '</div>';
+  const exact = q && boot.exercises.some(e => e.name.toLowerCase() === q.toLowerCase());
+  h += exact ? '' : '<button class="pknew" data-a="pkNew">+ ' + (q ? 'Opret "' + esc(q) + '"' : 'Findes øvelsen ikke? Opret en ny') + '</button>';
+  l.innerHTML = h;
+}
+function pkSelect(name){
+  pk.sel = pk.sel === name ? '' : name;
+  if (pk.sel && pk.mode === 'muscle' && (!pk.dayManual || pkBlocked(name, pk.day))){ const d = pkAutoDay(name); pk.day = d; pk.dayManual = false; }
+  pkPaint();
+  if (pk.sel){
+    const r = [...document.querySelectorAll('#pklist .pkr')].find(x => x.dataset.n === pk.sel);
+    if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+function pkCommit(){
+  const name = pk.sel, di = pkTargetDay(); if (!name || di < 0 || pkBlocked(name, di)) return;
+  const before = draftMuscles(), mode = pk.mode;
+  let label, ei;
+  if (mode === 'swap'){
+    const e = draft.days[pk.di].exercises[pk.ei], old = e.name;
+    snap('byt ' + old); e.name = name; e.sets = pk.sets; ei = pk.ei; label = old + ' → ' + name;
+  } else {
+    snap('tilføj ' + name);
+    draft.days[di].exercises.push({ name, sets: pk.sets, repMin: null, repMax: null, _id: 'e' + uid() });
+    ei = draft.days[di].exercises.length - 1; label = name + ' er tilføjet til ' + dayNm(draft.days[di]);
+  }
+  pk = null; closeModal(); openDay = di; syncDirty(); paintList(); showDiff(before); undoToast(label);
+  const r = flashRow(di, ei);
+  if (r && mode === 'muscle') r.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// ---------- muskel: hvor kommer sættene fra ----------
+function openMusSheet(M){
+  const tot = draftMuscles().find(x => x.name === M); if (!tot) return;
+  let h = '<h3>' + esc(M) + '</h3><div class="sub">' + fmtN(tot.sets) + ' sæt · ' + tot.freq + (tot.freq === 1 ? ' dag' : ' dage') + ' om ugen i programmet</div>';
+  draft.days.forEach((d, di) => {
+    const items = [];
+    d.exercises.forEach((e, ei) => { const k = exMus(exInfo(e.name)).indexOf(M); if (k >= 0) items.push({ e, ei, half: k > 0 }); });
+    const sum = items.reduce((a, x) => a + (+x.e.sets || 0) * (x.half ? 0.5 : 1), 0);
+    h += '<div class="msday"><div class="msh"><span>' + esc(dayNm(d)) + '</span><b>' + (sum ? fmtN(sum) + ' sæt' : '–') + '</b></div>' +
+      (items.length ? items.map(x => '<button class="msex" data-a="msSwap" data-d="' + di + '" data-e="' + x.ei + '"><span>' + esc(x.e.name) + '</span><span>' +
+        x.e.sets + ' sæt' + (x.half ? ' × ½' : '') + '</span></button>').join('') : '<div class="msnone">Trænes ikke denne dag</div>') + '</div>';
+  });
+  h += '<div class="cap">Tryk på en øvelse for at bytte den. Sekundære muskler tæller et halvt sæt.</div>' +
+       '<button class="primary" data-a="msAdd" data-m="' + esc(M) + '">Tilføj øvelse til ' + esc(M) + '</button>' +
+       '<button class="secondary" data-a="closeModal">Luk</button>';
+  modal(h);
 }
 
 // ---------- træk for at flytte (programeditor) ----------
@@ -1293,16 +1627,21 @@ function dragEnd(ev){
   if (d.kind === 'ex'){
     const [fd, fe] = d.from;
     const td = d.dropDay >= 0 ? d.dropDay : +box.dataset.d;
+    const moved = d.dropDay >= 0 || fd !== td || fe !== idx, before = draftMuscles();
+    if (moved) snap('flyt ' + draft.days[fd].exercises[fe].name);
     const [ex] = draft.days[fd].exercises.splice(fe, 1);
-    if (d.dropDay >= 0){ draft.days[td].exercises.push(ex); toast(ex.name + ' er flyttet til ' + (draft.days[td].name || 'dagen')); }
+    if (d.dropDay >= 0){ draft.days[td].exercises.push(ex); }
     else draft.days[td].exercises.splice(idx, 0, ex);
-    if (fd !== td || fe !== idx) draftDirty = true;
+    syncDirty(); paintList();
+    if (moved && fd !== td){ showDiff(before); undoToast(ex.name + ' er flyttet til ' + dayNm(draft.days[td])); }
+    return;
   } else {
     const fd = d.from[0], od = draft.days[openDay];
+    if (fd !== idx) snap('flyt ' + dayNm(draft.days[fd]));
     const [day] = draft.days.splice(fd, 1);
     draft.days.splice(idx, 0, day);
     openDay = od ? draft.days.indexOf(od) : -1;
-    if (fd !== idx) draftDirty = true;
+    syncDirty();
   }
   paintList();
 }
@@ -1340,7 +1679,7 @@ function showNewForm(){
     '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
-function closeModal(){ document.getElementById('modal').innerHTML = ''; }
+function closeModal(){ pk = null; document.getElementById('modal').innerHTML = ''; }
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
@@ -1494,8 +1833,8 @@ document.addEventListener('click', async ev => {
     case 'copyProg': openDraft({ name: uniqueName(draft.name + ' (kopi)'), days: draft.days }, true); toast('Kopi lavet – husk at gemme'); break;
     case 'progBack':
       if (draftDirty && !el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at kassere'; break; }
-      draft = null; draftDirty = false; paintList(); window.scrollTo(0, 0); break;
-    case 'dayAdd': draft.days.push({ name: 'Dag ' + (draft.days.length + 1), exercises: [] }); openDay = draft.days.length - 1; draftDirty = true; paintList();
+      draft = null; draftOrig = null; undoStack = []; draftDirty = false; persistDraft(); paintList(); window.scrollTo(0, 0); break;
+    case 'dayAdd': snap('ny dag'); draft.days.push({ name: 'Dag ' + (draft.days.length + 1), exercises: [], _id: 'd' + uid() }); openDay = draft.days.length - 1; syncDirty(); paintList();
       setTimeout(() => { const c = document.querySelector('.pcard[data-d="' + openDay + '"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30); break;
     case 'dayToggle': {
       const di = +el.dataset.d; openDay = openDay === di ? -1 : di; paintList();
@@ -1505,36 +1844,73 @@ document.addEventListener('click', async ev => {
     case 'setInc': case 'setDec': {
       const di = +el.dataset.d, ei = +el.dataset.e, ex = draft.days[di].exercises[ei];
       const before = draftMuscles();
+      snap('sæt på ' + ex.name, 'sets:' + ex._id);
       ex.sets = Math.max(1, Math.min(20, (+ex.sets || 0) + (a === 'setInc' ? 1 : -1)));
       document.getElementById('sv' + di + '_' + ei).textContent = ex.sets;
       const row = el.parentNode; row.querySelector('[data-a="setDec"]').disabled = ex.sets <= 1; row.querySelector('[data-a="setInc"]').disabled = ex.sets >= 20;
       const ds = document.getElementById('ds' + di), n = draft.days[di].exercises.length;
       if (ds) ds.textContent = n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(draft.days[di]) + ' sæt';
-      markDirty(); showDiff(before);
+      syncDirty(); showDiff(before);
       break;
     }
     case 'dayRm': {
-      const di = +el.dataset.d, day = draft.days[di];
-      if (day.exercises.length && !el.dataset.sure){ el.dataset.sure = '1'; el.classList.add('sure'); el.textContent = 'Tryk igen for at fjerne ' + (day.name || 'dagen'); break; }
-      const before = draftMuscles();
-      draft.days.splice(di, 1); openDay = -1; draftDirty = true; paintList(); showDiff(before); break;
+      const di = +el.dataset.d, day = draft.days[di], before = draftMuscles();
+      snap('fjern ' + dayNm(day)); draft.days.splice(di, 1); openDay = -1; syncDirty(); paintList(); showDiff(before); undoToast(dayNm(day) + ' er fjernet'); break;
     }
     case 'dayUp': case 'dayDown': {
       const di = +el.dataset.d, to = a === 'dayUp' ? di - 1 : di + 1;
       if (to < 0 || to >= draft.days.length) break;
-      [draft.days[di], draft.days[to]] = [draft.days[to], draft.days[di]]; draftDirty = true; paintList(); break;
+      snap('flyt dag'); [draft.days[di], draft.days[to]] = [draft.days[to], draft.days[di]]; syncDirty(); paintList(); break;
     }
     case 'exUp': case 'exDown': {
       const list = draft.days[+el.dataset.d].exercises, ei = +el.dataset.e, to = a === 'exUp' ? ei - 1 : ei + 1;
       if (to < 0 || to >= list.length) break;
-      [list[ei], list[to]] = [list[to], list[ei]]; draftDirty = true; paintList(); break;
+      snap('flyt øvelse'); [list[ei], list[to]] = [list[to], list[ei]]; syncDirty(); paintList(); break;
     }
-    case 'exRm': { const before = draftMuscles(); draft.days[+el.dataset.d].exercises.splice(+el.dataset.e, 1); draftDirty = true; paintList(); showDiff(before); break; }
-    case 'exAddP': openExPickerP(+el.dataset.d); break;
-    case 'exPickP': {
-      const di = +el.dataset.d, prev = draft.days[di].exercises.slice(-1)[0], before = draftMuscles();
-      draft.days[di].exercises.push({ name: el.dataset.n, sets: prev ? prev.sets : 2, repMin: null, repMax: null });
-      draftDirty = true; closeModal(); paintList(); showDiff(before); break;
+    case 'exRm': {
+      const di = +el.dataset.d, list = draft.days[di].exercises, before = draftMuscles(), nm = list[+el.dataset.e].name;
+      snap('fjern ' + nm); list.splice(+el.dataset.e, 1); syncDirty(); paintList(); showDiff(before); undoToast(nm + ' er fjernet'); break;
+    }
+    case 'exAddP': openPicker({ mode: 'add', di: +el.dataset.d }); break;
+    case 'exSwap': openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
+    case 'musSheet': if (draft) openMusSheet(el.dataset.m); break;
+    case 'msSwap': closeModal(); openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
+    case 'msAdd': closeModal(); openPicker({ mode: 'muscle', di: -1, muscle: el.dataset.m }); break;
+    case 'pkChip': {
+      pk.chip = el.dataset.c; pk.q = ''; pk.sel = ''; pk.form = false;
+      const q = document.getElementById('pkq'); if (q) q.value = '';
+      pkPaint(); const l = document.getElementById('pklist'); if (l) l.scrollTop = 0; break;
+    }
+    case 'pkSel': pkSelect(el.dataset.n); break;
+    case 'pkDay': if (el.getAttribute('aria-disabled')){ toast(pk.sel + ' er allerede på den dag'); break; } pk.day = +el.dataset.d; pk.dayManual = true; pkPaint(); break;
+    case 'pkSets': pk.sets = Math.max(1, Math.min(20, pk.sets + +el.dataset.v)); pkPaint(); break;
+    case 'pkGo': pkCommit(); break;
+    case 'pkNew': pk.form = true; pkPaint(); { const n = document.getElementById('pkName'); if (n) n.focus(); } break;
+    case 'pkFormBack': pk.form = false; pkPaint(); break;
+    case 'pkCreate': {
+      const d = { name: document.getElementById('pkName').value.trim().replace(/\s+/g, ' '), m1: document.getElementById('pkM1').value,
+                  m2: document.getElementById('pkM2').value, m3: document.getElementById('pkM3').value };
+      if (!d.name){ toast('Skriv et navn'); break; }
+      if (!d.m1){ toast('Vælg den primære muskel'); break; }
+      await busy(el, 'Opretter…', async () => {
+        const res = await call('addExercise', d);
+        boot.exercises.push({ name: res.name, muscle: d.m1, m2: d.m2, m3: d.m3 });
+        boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
+        if (!pk) return;
+        pk.form = false; pk.q = res.name; const q = document.getElementById('pkq'); if (q) q.value = res.name;
+        pk.sel = ''; pkSelect(res.name); toast(res.name + ' er oprettet');
+      });
+      break;
+    }
+    case 'undo': undo(); break;
+    case 'undoM': closeModal(); undo(); break;
+    case 'changes': if (draft) openChanges(); break;
+    case 'saveProgM': { closeModal(); const b = document.querySelector('[data-a="saveProg"]'); if (b && !b.disabled) b.click(); break; }
+    case 'discardM': {
+      if (!el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at kassere alle ændringer'; break; }
+      const before = draftMuscles();
+      snap('kassér alle ændringer'); draft.days = deep(draftOrig.days); draft.name = draftOrig.name;
+      closeModal(); syncDirty(); paintList(); showDiff(before); undoToast('Alle ændringer er kasseret'); break;
     }
     case 'saveProg': {
       const err = draftError(); if (err){ toast(err); break; }
@@ -1544,7 +1920,7 @@ document.addEventListener('click', async ev => {
         const r = await call('saveProgram', payload);
         progs = r.programs; progActive = r.active;
         const p = progs.find(x => x.name === payload.name);
-        const keepOpen = openDay; draft = null; draftDirty = false; if (p){ openDraft(p, false); openDay = keepOpen; paintList(); } else paintList();
+        const keepOpen = openDay; draft = null; draftDirty = false; persistDraft(); if (p){ openDraft(p, false); openDay = keepOpen; paintList(); } else paintList();
         toast('Programmet er gemt'); if (r.active === payload.name) loadBoot();
       });
       break;
@@ -1563,7 +1939,7 @@ document.addEventListener('click', async ev => {
       const n = draft.oldName;
       await busy(el, 'Sletter…', async () => {
         const r = await call('deleteProgram', n); progs = r.programs; progActive = r.active;
-        draft = null; draftDirty = false; paintList(); toast(n + ' er slettet'); loadBoot();
+        draft = null; draftOrig = null; undoStack = []; draftDirty = false; persistDraft(); paintList(); toast(n + ' er slettet'); loadBoot();
       });
       break;
     }
