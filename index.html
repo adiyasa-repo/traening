@@ -467,6 +467,22 @@
   .ds.over{color:#ffd28a}
   .cseff tr.sum td{border-top:1px solid var(--line);padding-top:6px}
   .cseff td.over b{color:#ffd28a}
+
+  .hmc,.hmsum{position:relative}
+  .lki{position:absolute;top:2px;right:2px;width:11px;height:11px;display:block;color:#e8eefc;opacity:.9}
+  .lki svg{width:11px;height:11px;display:block}
+  .hmc.lk{outline:2px solid #ffd28a;outline-offset:-2px}
+  .hmsum.lk{border-color:#ffd28a}
+  .hmsum .v{font-size:13.5px} .hmsum s{opacity:.55;font-weight:600;margin-right:2px;text-decoration:none} .hmsum s::after{content:'→';margin-left:1px}
+  .hmsum.tg{border-color:#e8eefc}
+  .lkb{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:48px;height:44px;border-radius:12px;border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:650}
+  .lkb svg{width:16px;height:16px} .lkb.on{border-color:#ffd28a;color:#ffd28a;background:#2a2312}
+  .tgbar .tgl{flex:1}
+  .tgmax{padding:8px 12px;border-color:var(--line)} .tgmax .tgl b{font-size:14px}
+  .tgchip .lki{position:static;display:inline-block;vertical-align:-1px;margin-right:5px;color:#ffd28a}
+  .tgchip.lk{border-color:#6b5323} .tgchip .lkt{color:#ffd28a;font-size:12px}
+  .tgnote{font-size:13px;color:var(--muted);align-self:center}
+  .cseff .lki{position:static;display:inline-block;vertical-align:-1px;margin-left:4px;color:#ffd28a}
 </style>
 </head>
 <body>
@@ -1642,10 +1658,23 @@ function openMusSheet(M){
 // ---------- muskler pr. session: farvegitter med tal, ønsker og samlet løsning ----------
 // Tallet er sæt for musklen på sessionen (sekundære muskler tæller ½); jo lysere felt, jo flere sæt.
 // Du kan sætte et ønsket antal sæt i så mange felter, du vil (tg.list), og bagefter få appen til at finde
-// de ændringer i programmet, der tilsammen rammer ønskerne bedst.
+// de ændringer i programmet, der tilsammen rammer ønskerne bedst. Et felt kan også låses: så skal det have
+// præcis det tal i løsningen. Det gælder både muskelfelter ({m, id, t, lock}) og sæt i alt pr. session ({tot, id, t, lock}).
 const hmLevel = v => !v ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 4 ? 3 : 4;
 const half = v => { const w = Math.floor(v + 1e-9), r = v - w > 0.25; return w ? w + (r ? '½' : '') : (r ? '½' : '0'); };
-const tgFind = (m, id) => tg.list.findIndex(x => x.m === m && x.id === id);
+const tgFind = (m, id) => tg.list.findIndex(x => !x.tot && x.m === m && x.id === id);
+const tgFindTot = id => tg.list.findIndex(x => x.tot && x.id === id);
+const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>';
+const dayById = id => draft.days.find(d => d._id === id);
+function tgCur(x, rows){ return x.tot ? daySets(dayById(x.id)) : cellVal(rows, x.m, x.id); }
+// Sæt i alt, som sessionen ender på, hvis ønskerne bliver opfyldt: et ønske for sæt i alt gælder; ellers regnes hver
+// ændring på en muskel som sæt på en øvelse, hvor musklen er primær (1 sæt = 1 sæt). Det er et skøn – løsningen kan ende anderledes.
+function projTotal(d, rows){
+  const ti = tgFindTot(d._id); if (ti >= 0) return { v: tg.list[ti].t, est: false };
+  let p = daySets(d), any = false;
+  tg.list.forEach(x => { if (!x.tot && x.id === d._id){ const c = cellVal(rows, x.m, x.id); if (Math.abs(x.t - c) > 1e-9){ p += x.t - c; any = true; } } });
+  return { v: Math.max(0, p), est: any };
+}
 function cellVal(rows, m, id){ const r = rows.find(x => x.name === m); return (r && r.by[id]) || 0; }
 function tgPrune(){
   const ids = new Set(draft.days.map(d => d._id));
@@ -1667,63 +1696,86 @@ function hmHtml(cells){
   const rows = draftMuscles(), fc = cells || [], n = draft.days.length;
   let h = '<div class="phmtop"><div class="mhd" style="margin:0">Fordeling pr. session</div><button class="btn" data-a="hmToggle">Luk</button></div>';
   if (!n) return h + '<div class="cap">Tilføj en dag for at se fordelingen.</div>';
-  tgPrune(); tg.list = tg.list.filter(x => Math.abs(cellVal(rows, x.m, x.id) - x.t) > 1e-9);
+  tgPrune(); tg.list = tg.list.filter(x => x.lock || Math.abs(tgCur(x, rows) - x.t) > 1e-9);
   h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(28px,48px))">';
   rows.forEach(r => {
     h += '<button class="hmn' + (r.sets ? '' : ' zero') + '" data-a="musSheet" data-m="' + esc(r.name) + '">' + esc(r.name) + '</button>';
     draft.days.forEach((d, di) => {
-      const v = r.by[d._id] || 0, ti = tgFind(r.name, d._id), sel = tg.sel && tg.sel.m === r.name && tg.sel.id === d._id;
-      const t = ti >= 0 ? tg.list[ti].t : null, shown = t === null ? v : t;
-      h += '<button class="hmc q' + hmLevel(shown) + (t !== null ? ' tg' : '') + (sel ? ' sel' : '') + (fc.includes(r.name + '|' + d._id) ? ' flash' : '') +
-           '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di + '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + half(v) + ' sæt' + (t !== null ? ', ønsket ' + half(t) : '')) + '">' +
-           (t !== null ? '<s>' + half(v) + '</s>' + half(t) : v ? half(v) : '') + '</button>';
+      const v = r.by[d._id] || 0, ti = tgFind(r.name, d._id), x = ti >= 0 ? tg.list[ti] : null, sel = tg.sel && !tg.sel.tot && tg.sel.m === r.name && tg.sel.id === d._id;
+      const t = x ? x.t : v, ch = Math.abs(t - v) > 1e-9;
+      h += '<button class="hmc q' + hmLevel(t) + (ch ? ' tg' : '') + (x && x.lock ? ' lk' : '') + (sel ? ' sel' : '') + (fc.includes(r.name + '|' + d._id) ? ' flash' : '') +
+           '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di + '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + half(v) + ' sæt' + (ch ? ', ønsket ' + half(t) : '') + (x && x.lock ? ', låst' : '')) + '">' +
+           (ch ? '<s>' + half(v) + '</s>' + half(t) : v ? half(v) : '') + (x && x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '') + '</button>';
     });
   });
-  // Nederste række: sæt i alt pr. session med hver sessions grænse. Tryk på et felt for at ændre grænsen for den session.
+  // Nederste række: sæt i alt pr. session. Viser også, hvad sessionen ender på med dine ønsker (≈ = skøn), og sessionens maks.
+  // Tryk på et felt for at ønske et antal, låse det eller ændre maks for den session.
   h += '<div class="hmn hmtot">Sæt i alt<small>og maks</small></div>' + draft.days.map((d, di) => {
-    const s = daySets(d), mx = dayMax(d), sel = tg.sel && tg.sel.max && tg.sel.id === d._id;
-    return '<button class="hmsum' + (mx && s > mx ? ' over' : '') + (sel ? ' sel' : '') + '" data-a="hmMax" data-d="' + di + '" aria-label="' + esc(dayNm(d) + ': ' + s + ' sæt, maks ' + (mx || 'ingen')) + '">' +
-      s + '<small>' + (mx ? 'maks ' + mx : 'ingen') + '</small></button>';
+    const s = daySets(d), mx = dayMax(d), sel = tg.sel && tg.sel.tot && tg.sel.id === d._id, ti = tgFindTot(d._id), x = ti >= 0 ? tg.list[ti] : null;
+    const p = projTotal(d, rows), ch = Math.abs(p.v - s) > 1e-9, over = mx && p.v > mx;
+    return '<button class="hmsum' + (over ? ' over' : '') + (ch ? ' tg' : '') + (x && x.lock ? ' lk' : '') + (sel ? ' sel' : '') + '" data-a="hmTot" data-d="' + di + '" aria-label="' +
+      esc(dayNm(d) + ': ' + s + ' sæt' + (ch ? ', bliver ' + (p.est ? 'cirka ' : '') + half(p.v) : '') + ', maks ' + (mx || 'ingen') + (x && x.lock ? ', låst' : '')) + '">' +
+      '<span class="v">' + (ch ? (p.est ? '≈' : '') + half(p.v) : s) + '</span><small>' + (ch ? 'fra ' + s : mx ? 'maks ' + mx : 'ingen maks') + '</small>' +
+      (x && x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '') + '</button>';
   }).join('');
   h += '</div>';
   if (tg.list.length) h += '<div class="tglist">' + tg.list.map((x, i) => {
-    const d = draft.days.find(y => y._id === x.id), c = cellVal(rows, x.m, x.id);
-    return '<div class="tgchip"><button data-a="tgPick" data-i="' + i + '"><b>' + esc(x.m) + '</b> · ' + esc(dayNm(d)) + ': ' + half(c) + ' → ' + half(x.t) + '</button>' +
-           '<button class="x" data-a="tgRm" data-i="' + i + '" aria-label="Fjern ønsket">✕</button></div>';
+    const d = dayById(x.id), c = tgCur(x, rows), same = Math.abs(c - x.t) < 1e-9;
+    return '<div class="tgchip' + (x.lock ? ' lk' : '') + '"><button data-a="tgPick" data-i="' + i + '">' + (x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '') +
+           '<b>' + esc(x.tot ? 'Sæt i alt' : x.m) + '</b> · ' + esc(dayNm(d)) + ': ' + (same ? half(c) : half(c) + ' → ' + half(x.t)) + (x.lock ? ' <span class="lkt">' + (same ? 'låst' : 'låst på ' + half(x.t)) + '</span>' : '') + '</button>' +
+           '<button class="x" data-a="tgRm" data-i="' + i + '" aria-label="Fjern">✕</button></div>';
   }).join('') + '</div>';
   // Vælger og knapper ligger i en bund, der bliver på skærmen, så de kan nås uanset hvor i gitteret du har trykket
   if (tg.sel || tg.list.length){
     h += '<div class="tgdock">';
-    if (tg.sel && tg.sel.max){
-      const d = draft.days.find(x => x._id === tg.sel.id), mx = dayMax(d);
-      h += '<div class="tgbar"><div class="tgl"><b>Maks sæt</b><span>' + esc(dayNm(d)) + ' · nu ' + daySets(d) + ' sæt</span></div>' +
-           '<div class="stepper"><button data-a="maxStep" data-v="-1" aria-label="Lavere grænse"' + (!mx ? ' disabled' : '') + '>−</button><b>' + (mx || 'Ingen') + '</b>' +
-           '<button data-a="maxStep" data-v="1" aria-label="Højere grænse"' + (mx >= 40 ? ' disabled' : '') + '>+</button></div></div>';
-    } else if (tg.sel){
-      const d = draft.days.find(x => x._id === tg.sel.id), c = cellVal(rows, tg.sel.m, tg.sel.id), ti = tgFind(tg.sel.m, tg.sel.id), t = ti >= 0 ? tg.list[ti].t : c;
-      h += '<div class="tgbar"><div class="tgl"><b>' + esc(tg.sel.m) + '</b><span>' + esc(dayNm(d)) + '</span></div>' +
+    if (tg.sel){
+      const d = dayById(tg.sel.id), tot = !!tg.sel.tot, ti = tot ? tgFindTot(tg.sel.id) : tgFind(tg.sel.m, tg.sel.id), x = ti >= 0 ? tg.list[ti] : null;
+      const c = tot ? daySets(d) : cellVal(rows, tg.sel.m, tg.sel.id), t = x ? x.t : c, lk = !!(x && x.lock), top = tot ? 60 : 20;
+      h += '<div class="tgbar"><div class="tgl"><b>' + esc(tot ? 'Sæt i alt' : tg.sel.m) + '</b><span>' + esc(dayNm(d)) + '</span></div>' +
            '<div class="stepper"><button data-a="tgStep" data-v="-1" aria-label="Færre sæt"' + (t <= 0 ? ' disabled' : '') + '>−</button><b>' +
-           (t === c ? half(c) : '<span class="was">' + half(c) + ' →</span> ' + half(t)) + '</b><button data-a="tgStep" data-v="1" aria-label="Flere sæt"' + (t >= 20 ? ' disabled' : '') + '>+</button></div></div>';
+           (Math.abs(t - c) < 1e-9 ? half(c) : '<span class="was">' + half(c) + ' →</span> ' + half(t)) + '</b><button data-a="tgStep" data-v="1" aria-label="Flere sæt"' + (t >= top ? ' disabled' : '') + '>+</button></div>' +
+           '<button class="lkb' + (lk ? ' on' : '') + '" data-a="tgLock" aria-pressed="' + lk + '" aria-label="' + (lk ? 'Lås op' : 'Lås tallet') + '">' + LOCK_SVG + '<span>' + (lk ? 'Låst' : 'Lås') + '</span></button></div>';
+      if (tot){
+        const mx = dayMax(d);
+        h += '<div class="tgbar tgmax"><div class="tgl"><b>Maks</b><span>Løs grænse for sessionen</span></div>' +
+             '<div class="stepper"><button data-a="maxStep" data-v="-1" aria-label="Lavere grænse"' + (!mx ? ' disabled' : '') + '>−</button><b>' + (mx || 'Ingen') + '</b>' +
+             '<button data-a="maxStep" data-v="1" aria-label="Højere grænse"' + (mx >= 60 ? ' disabled' : '') + '>+</button></div></div>';
+      }
     }
     const overN = draft.days.filter(d => dayMax(d) && daySets(d) > dayMax(d)).length;
-    if (tg.list.length || overN) h += '<div class="tgact"><button class="primary" data-a="tgSolve">' + (tg.list.length ? 'Find løsning på ' + tg.list.length + (tg.list.length === 1 ? ' ændring' : ' ændringer') :
-      'Find løsning · ' + overN + ' over maks') + '</button>' +
-      '<button class="secondary" data-a="tgClear">' + (tg.list.length ? 'Ryd' : 'Luk') + '</button></div>';
+    const open = tg.list.filter(x => Math.abs(tgCur(x, rows) - x.t) > 1e-9).length, locks = tg.list.filter(x => x.lock).length;
+    if (open || overN) h += '<div class="tgact"><button class="primary" data-a="tgSolve">' + (open ? 'Find løsning på ' + open + (open === 1 ? ' ændring' : ' ændringer') : 'Find løsning · ' + overN + ' over maks') + '</button>' +
+      '<button class="secondary" data-a="tgClear">Ryd</button></div>';
+    else if (locks) h += '<div class="tgact"><div class="tgnote">' + locks + (locks === 1 ? ' felt er låst' : ' felter er låst') + '. Sæt et ønske i et andet felt for at finde en løsning, der holder ' + (locks === 1 ? 'det' : 'dem') + '.</div>' +
+      '<button class="secondary" data-a="tgClear">Ryd</button></div>';
     h += '</div>';
   }
   if (!tg.sel && !tg.list.length) h += '<div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
-    'Tryk på et felt og vælg det antal sæt, du vil have. Du kan ændre så mange felter, du vil, og så finder appen én løsning på det hele. Tryk på navnet for at se øvelserne.</div>';
-  else if (tg.sel && !tg.sel.max && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
+    'Tryk på et felt og vælg det antal sæt, du vil have, eller lås det, så løsningen ikke må ændre det. Det gælder også sæt i alt nederst. Du kan ændre så mange felter, du vil, og så finder appen én løsning på det hele. Tryk på navnet for at se øvelserne.</div>';
+  else if (tg.sel && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +, eller lås tallet. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
   return h;
 }
 // Trin på 1 sæt; står tallet på et halvt, går første tryk til nærmeste hele tal
 function tgStep(v){
-  if (!tg.sel || tg.sel.max) return;
-  const rows = draftMuscles(), c = cellVal(rows, tg.sel.m, tg.sel.id), i = tgFind(tg.sel.m, tg.sel.id), t = i >= 0 ? tg.list[i].t : c;
-  const nt = Math.max(0, Math.min(20, t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v));
-  if (nt === c){ if (i >= 0) tg.list.splice(i, 1); }
-  else if (i >= 0) tg.list[i].t = nt;
-  else tg.list.push({ m: tg.sel.m, id: tg.sel.id, t: nt });
+  if (!tg.sel) return;
+  const rows = draftMuscles(), tot = !!tg.sel.tot, i = tot ? tgFindTot(tg.sel.id) : tgFind(tg.sel.m, tg.sel.id);
+  const c = tot ? daySets(dayById(tg.sel.id)) : cellVal(rows, tg.sel.m, tg.sel.id), t = i >= 0 ? tg.list[i].t : c;
+  const nt = Math.max(0, Math.min(tot ? 60 : 20, t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v));
+  if (i >= 0){ tg.list[i].t = nt; if (Math.abs(nt - c) < 1e-9 && !tg.list[i].lock) tg.list.splice(i, 1); }
+  else if (Math.abs(nt - c) > 1e-9) tg.list.push(tot ? { tot: true, id: tg.sel.id, t: nt, lock: false } : { m: tg.sel.m, id: tg.sel.id, t: nt, lock: false });
+  paintPmus();
+}
+// Lås det valgte felt på det tal, det står på (eller det ønskede tal, hvis du har ændret det)
+function tgLock(){
+  if (!tg.sel) return;
+  const rows = draftMuscles(), tot = !!tg.sel.tot, i = tot ? tgFindTot(tg.sel.id) : tgFind(tg.sel.m, tg.sel.id);
+  if (i >= 0){
+    const x = tg.list[i]; x.lock = !x.lock;
+    if (!x.lock && Math.abs(tgCur(x, rows) - x.t) < 1e-9) tg.list.splice(i, 1);
+  } else {
+    const c = tot ? daySets(dayById(tg.sel.id)) : cellVal(rows, tg.sel.m, tg.sel.id);
+    tg.list.push(tot ? { tot: true, id: tg.sel.id, t: c, lock: true } : { m: tg.sel.m, id: tg.sel.id, t: c, lock: true });
+  }
   paintPmus();
 }
 
@@ -1737,23 +1789,31 @@ function solveTargets(){
   const M = boot.muscles, nm = M.length, mi = {}; M.forEach((m, i) => { mi[m] = i; });
   const W = {}; boot.exercises.forEach(e => { W[e.name] = [e.muscle, e.m2, e.m3].map((m, k) => m && mi[m] !== undefined ? [mi[m], k ? 0.5 : 1] : null).filter(Boolean); });
   const days0 = draft.days, nd = days0.length, dIdx = {}; days0.forEach((d, i) => { dIdx[d._id] = i; });
-  const T = tg.list.map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t })).filter(x => x.m !== undefined && x.d !== undefined);
-  const tset = new Set(T.map(x => x.m * nd + x.d)), tmus = new Set(T.map(x => x.m));
+  // Muskelfelter (T) og sæt i alt (TT). Låste felter vejer mere under søgningen og skal holde i de løsninger, der vises først.
+  const T = tg.list.filter(x => !x.tot).map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.m !== undefined && x.d !== undefined);
+  const TT = tg.list.filter(x => x.tot).map(x => ({ d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.d !== undefined);
+  const tset = new Set(T.map(x => x.m * nd + x.d));
   const grid = days => { const g = new Float64Array(nm * nd); days.forEach((d, di) => d.exercises.forEach(e => { const s = +e.sets || 0; (W[e.name] || []).forEach(([m, f]) => { g[m * nd + di] += s * f; }); })); return g; };
-  const g0 = grid(days0), tot = g => { const a = new Float64Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) a[m] += g[m * nd + d]; return a; };
+  const g0 = grid(days0);
+  // Kun muskler med et tal, der skal ændres, gør deres øvelser til kandidater for skridt (et låst felt på sit nuværende tal begrænser kun)
+  const tmus = new Set(T.filter(x => Math.abs(g0[x.m * nd + x.d] - x.t) > 1e-9).map(x => x.m));
+  const tot = g => { const a = new Float64Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) a[m] += g[m * nd + d]; return a; };
   const freq = g => { const a = new Int8Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) if (g[m * nd + d] > 1e-9) a[m]++; return a; };
   const adj = g => { if (nd < 2) return 0; let s = 0; for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) s += Math.min(g[m * nd + d], g[m * nd + (d + 1) % nd]); return nd === 2 ? s / 2 : s; };
   const spread = cnt => Math.max(...cnt) - Math.min(...cnt);
   const t0 = tot(g0), f0 = freq(g0), a0 = adj(g0), cnt0 = days0.map(d => d.exercises.length), sp0 = spread(cnt0);
   // Løs grænse for sæt pr. session: hvert sæt over grænsen koster 6
   const MXs = days0.map(dayMax), sum0 = days0.map(d => daySets(d)), over = sum => sum.reduce((a, s, i) => a + (MXs[i] ? Math.max(0, s - MXs[i]) : 0), 0);
-  const isOver = (st, di) => !!MXs[di] && st.sum[di] > MXs[di];
+  const totT = days0.map((d, i) => TT.find(x => x.d === i) || null);
+  // Retning sessionen skal flyttes i: ønsket/låst sæt i alt, ellers ned hvis den er over maks
+  const need = (st, di) => { const x = totT[di]; if (x && st.sum[di] !== x.t) return Math.sign(x.t - st.sum[di]); return MXs[di] && st.sum[di] > MXs[di] ? -1 : 0; };
+  const isOver = (st, di) => need(st, di) !== 0;
   const implT = Float64Array.from(t0), implF = Int8Array.from(f0);
   T.forEach(x => { const c = g0[x.m * nd + x.d]; implT[x.m] += x.t - c; if (c > 1e-9 && x.t <= 1e-9) implF[x.m]--; if (c <= 1e-9 && x.t > 1e-9) implF[x.m]++; });
   const score = (g, cnt, steps, sum) => {
-    let s = 0, err = 0;
-    T.forEach(x => { err += Math.abs(g[x.m * nd + x.d] - x.t); });
-    s += 30 * err;
+    let s = 0, err = 0, brk = 0;
+    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
+    TT.forEach(x => { const e = Math.abs(sum[x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
     for (let i = 0; i < nm * nd; i++) if (!tset.has(i)) s += Math.abs(g[i] - g0[i]);
     const tt = tot(g), ff = freq(g);
     for (let m = 0; m < nm; m++){
@@ -1761,7 +1821,7 @@ function solveTargets(){
       if (ff[m] < implF[m]) s += 8 * (implF[m] - ff[m]); else if (ff[m] > implF[m]) s += 1 * (ff[m] - implF[m]);
     }
     s += adj(g) - a0 + 2 * Math.max(0, spread(cnt) - sp0) + 1.5 * steps + 6 * over(sum);
-    return { s, err };
+    return { s, err, brk };
   };
   const rel = name => (W[name] || []).some(([m]) => tmus.has(m));
   const has = (days, di, name, skip) => days[di].exercises.some((e, i) => e.name === name && i !== skip);
@@ -1770,9 +1830,10 @@ function solveTargets(){
   const moves = st => {
     const out = [], D = st.days;
     D.forEach((d, di) => d.exercises.forEach((e, ei) => {
-      // Er sessionen over sin grænse, må alle dens øvelser få et sæt mindre og flyttes eller byttes væk
-      const s = +e.sets || 0, r = rel(e.name) || isOver(st, di);
-      if (!rel(e.name) && isOver(st, di) && s > 1) out.push({ k: 'sets', di, ei, to: s - 1, trim: true });
+      // Skal sessionen have færre (eller flere) sæt i alt, må alle dens øvelser få et sæt mindre (eller mere) og flyttes eller byttes
+      const s = +e.sets || 0, r = rel(e.name) || isOver(st, di), nd_ = need(st, di);
+      if (!rel(e.name) && nd_ < 0 && s > 1) out.push({ k: 'sets', di, ei, to: s - 1, trim: !totT[di] });
+      if (!rel(e.name) && nd_ > 0 && s < 20) out.push({ k: 'sets', di, ei, to: s + 1 });
       if (rel(e.name)){
         if (s < 20) out.push({ k: 'sets', di, ei, to: s + 1 });
         if (s > 1) out.push({ k: 'sets', di, ei, to: s - 1 });
@@ -1780,7 +1841,7 @@ function solveTargets(){
       if (r){
         out.push({ k: 'rm', di, ei });
         D.forEach((K, ki) => { if (ki !== di && !has(D, ki, e.name)) out.push({ k: 'move', di, ei, ki }); });
-      }
+      } else D.forEach((K, ki) => { if (ki !== di && need(st, ki) > 0 && !has(D, ki, e.name)) out.push({ k: 'move', di, ei, ki }); });
       D.forEach((K, ki) => {
         if (ki <= di) return;
         K.exercises.forEach((y, yi) => {
@@ -1825,7 +1886,7 @@ function solveTargets(){
       cand.push({ st, a, g, cnt, sum, sc, k });
     }));
     cand.sort((x, y) => x.sc.s - y.sc.s);
-    beam = cand.slice(0, 24).map(c => { const r = apply(c.st, c.a); return { days: r.D, g: c.g, cnt: c.cnt, sum: c.sum, acts: c.st.acts.concat(r.txt), trims: (c.st.trims || []).concat(r.trim), steps: (c.st.steps || []).concat(r.step), sc: c.sc, k: c.k }; });
+    beam = cand.slice(0, 32).map(c => { const r = apply(c.st, c.a); return { days: r.D, g: c.g, cnt: c.cnt, sum: c.sum, acts: c.st.acts.concat(r.txt), trims: (c.st.trims || []).concat(r.trim), steps: (c.st.steps || []).concat(r.step), sc: c.sc, k: c.k }; });
     found.push(...beam);
   }
   const best = new Map();
@@ -1833,7 +1894,8 @@ function solveTargets(){
   const base = score(g0, cnt0, 0, sum0);
   // Vis reelt forskellige løsninger: den bedste for hver kombination af flyt/byt (sæt trimmet for grænsen tæller ikke med),
   // og hvis den bedste trimmer sæt for at holde grænsen, også samme løsning uden trim – grænsen er løs.
-  const sorted = [...best.values()].filter(x => x.sc.s < base.s - 1e-9).sort((x, y) => x.sc.s - y.sc.s), keep = [];
+  // Løsninger, der holder alle låse, kommer altid før dem, der bryder en lås
+  const sorted = [...best.values()].filter(x => x.sc.s < base.s - 1e-9).sort((x, y) => (x.sc.brk - y.sc.brk) || (x.sc.s - y.sc.s)), keep = [];
   const core = x => x.acts.filter((a, i) => !(x.trims || [])[i]).slice().sort().join('|');
   const groups = new Set();
   sorted.forEach(x => {
@@ -1854,29 +1916,33 @@ function solveTargets(){
     });
     return out.filter(s => s.k !== 'sets' || s.from !== s.to).map(s => s.k === 'sets' ? s.name + ' på ' + dn(s.di) + ': ' + s.from + ' → ' + s.to + ' sæt' : s.txt);
   };
-  return keep.map(x => ({ days: x.days, acts: merged(x.steps || []), err: x.sc.err, ov: over(x.sum), hits: T.filter(t => Math.abs(x.g[t.m * nd + t.d] - t.t) < 1e-9).length, total: T.length }));
+  const wishes = T.filter(t => !t.lock).length + TT.filter(t => !t.lock).length, locks = T.filter(t => t.lock).length + TT.filter(t => t.lock).length;
+  return keep.map(x => ({ days: x.days, acts: merged(x.steps || []), err: x.sc.err, ov: over(x.sum), brk: x.sc.brk, locks,
+    hits: T.filter(t => !t.lock && Math.abs(x.g[t.m * nd + t.d] - t.t) < 1e-9).length + TT.filter(t => !t.lock && x.sum[t.d] === t.t).length, total: wishes }));
 }
 function tgEffHtml(sol){
   const before = draftMuscles(), after = draftMuscles(sol.days), days = draft.days;
   const rows = after.map((a, i) => ({ a, b: before[i] })).filter(({ a, b }) => days.some(d => (a.by[d._id] || 0) !== (b.by[d._id] || 0)) || a.sets !== b.sets);
   const cols = days.map((d, i) => i).filter(i => rows.some(({ a, b }) => (a.by[days[i]._id] || 0) !== (b.by[days[i]._id] || 0)));
   const wk = rows.some(({ a, b }) => a.sets !== b.sets);
-  const cell = (b, a, want) => {
+  const cell = (b, a, x) => {
     const tx = b === a ? '<span class="eq">' + half(a) + '</span>' : '<b>' + half(b) + ' → ' + half(a) + '</b>';
-    if (want === null) return tx;
-    return Math.abs(a - want) < 1e-9 ? '<span class="hit">' + tx + '</span>' : tx + '<span class="miss">ønsket ' + half(want) + '</span>';
+    if (!x) return tx;
+    const ok = Math.abs(a - x.t) < 1e-9, lk = x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '';
+    return ok ? '<span class="hit">' + tx + lk + '</span>' : tx + lk + '<span class="miss">' + (x.lock ? 'låst på ' : 'ønsket ') + half(x.t) + '</span>';
   };
   let h = '<table class="cseff"><tr><th></th>' + cols.map(i => '<th>' + esc(dayNm(days[i])) + '</th>').join('') + (wk ? '<th>Uge</th>' : '') + '</tr>';
   rows.sort((x, y) => (tg.list.some(t => t.m === y.a.name) - tg.list.some(t => t.m === x.a.name))).forEach(({ a, b }) => {
     const mine = tg.list.some(t => t.m === a.name);
     h += '<tr' + (mine ? ' class="me"' : '') + '><td>' + esc(a.name) + (a.freq < b.freq ? '<em>mister en session</em>' : a.freq > b.freq ? '<em class="up">får en session mere</em>' : '') + '</td>' +
-      cols.map(i => { const ti = tgFind(a.name, days[i]._id); return '<td>' + cell(b.by[days[i]._id] || 0, a.by[days[i]._id] || 0, ti >= 0 ? tg.list[ti].t : null) + '</td>'; }).join('') +
+      cols.map(i => { const ti = tgFind(a.name, days[i]._id); return '<td>' + cell(b.by[days[i]._id] || 0, a.by[days[i]._id] || 0, ti >= 0 ? tg.list[ti] : null) + '</td>'; }).join('') +
       (wk ? '<td>' + cell(b.sets, a.sets, null) + '</td>' : '') + '</tr>';
   });
   // Sæt i alt på de sessioner, der ændrer sig, med markering hvis grænsen overskrides
   const sb = days.map(d => daySets(d)), sa = sol.days.map(d => daySets(d)), mxs = days.map(dayMax);
-  if (cols.some(i => sb[i] !== sa[i])) h += '<tr class="sum"><td>Sæt i alt</td>' + cols.map(i => { const mx = mxs[i]; return '<td' + (mx && sa[i] > mx ? ' class="over"' : '') + '>' +
-    (sb[i] === sa[i] ? '<span class="eq">' + sa[i] + '</span>' : '<b>' + sb[i] + ' → ' + sa[i] + '</b>') + (mx && sa[i] > mx ? '<span class="miss">over ' + mx + '</span>' : '') + '</td>'; }).join('') + (wk ? '<td></td>' : '') + '</tr>';
+  if (cols.length) h += '<tr class="sum"><td>Sæt i alt</td>' + cols.map(i => {
+    const mx = mxs[i], ti = tgFindTot(days[i]._id), x = ti >= 0 ? tg.list[ti] : null, ov = mx && sa[i] > mx;
+    return '<td' + (ov ? ' class="over"' : '') + '>' + cell(sb[i], sa[i], x) + (ov ? '<span class="miss">over ' + mx + '</span>' : '') + '</td>'; }).join('') + (wk ? '<td></td>' : '') + '</tr>';
   return h + '</table>';
 }
 let tgSols = [];
@@ -1884,14 +1950,16 @@ function openSolve(){
   modal('<h3>Finder en løsning…</h3>');
   setTimeout(() => {
     tgSols = solveTargets();
-    let h = '<h3>Forslag</h3><div class="sub">' + (tg.list.length ? tg.list.length + (tg.list.length === 1 ? ' ønsket ændring' : ' ønskede ændringer') : 'Hold sessionerne inden for maks') + '</div>';
+    const nW = tg.list.filter(x => !x.lock).length, nL = tg.list.filter(x => x.lock).length;
+    let h = '<h3>Forslag</h3><div class="sub">' + ([nW ? nW + (nW === 1 ? ' ønske' : ' ønsker') : '', nL ? nL + (nL === 1 ? ' låst felt' : ' låste felter') : ''].filter(Boolean).join(' · ') || 'Hold sessionerne inden for maks') + '</div>';
     if (!tgSols.length) h += '<div class="pknote">Jeg kunne ikke finde ændringer i programmet, der kommer tættere på dine ønsker. Prøv andre tal, eller tilføj en ny øvelse til sessionen.</div>';
     h += tgSols.map((s, k) => '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="tgUse" data-k="' + k + '"><span class="t">' +
-      (s.total ? (s.hits === s.total ? 'Rammer ' + (s.total === 1 ? 'ønsket' : 'alle ' + s.total + ' ønsker') : 'Rammer ' + s.hits + ' af ' + s.total + ' ønsker') + (s.ov ? ' · ' + s.ov + ' sæt over maks' : '')
-                : (s.ov ? s.ov + ' sæt over maks' : 'Alle sessioner inden for maks')) +
+      ([s.total ? (s.hits === s.total ? 'Rammer ' + (s.total === 1 ? 'ønsket' : 'alle ' + s.total + ' ønsker') : 'Rammer ' + s.hits + ' af ' + s.total + ' ønsker') : '',
+        s.locks ? (s.brk ? 'bryder ' + s.brk + (s.brk === 1 ? ' lås' : ' låse') : 'holder ' + (s.locks === 1 ? 'låsen' : 'alle låse')) : '',
+        s.ov ? s.ov + ' sæt over maks' : ''].filter(Boolean).join(' · ') || 'Alle sessioner inden for maks').replace(/^./, c => c.toUpperCase()) +
       (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span><ol class="tgsteps">' + s.acts.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol>' + tgEffHtml(s) + '</button>').join('');
     // Ønsker om flere sæt kan også løses med en ny øvelse, som du selv vælger
-    const rows = draftMuscles(), ups = tg.list.map((x, i) => ({ x, i, c: cellVal(rows, x.m, x.id) })).filter(o => o.x.t > o.c);
+    const rows = draftMuscles(), ups = tg.list.map((x, i) => ({ x, i, c: x.tot ? 0 : cellVal(rows, x.m, x.id) })).filter(o => !o.x.tot && o.x.t > o.c);
     if (ups.length) h += '<div class="pklbl">Eller tilføj en ny øvelse</div>' + ups.map(o => '<button class="pknew" style="margin-top:6px" data-a="tgAdd" data-i="' + o.i + '">+ ' +
       esc(o.x.m) + ' på ' + esc(dayNm(draft.days.find(d => d._id === o.x.id))) + '</button>').join('');
     h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Tilbage til gitteret</button>';
@@ -1903,7 +1971,7 @@ function useSolution(k){
   const before = draftMuscles();
   snap(s.acts.length === 1 ? s.acts[0].charAt(0).toLowerCase() + s.acts[0].slice(1) : s.acts.length + ' ændringer fra forslaget');
   draft.days = s.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }));
-  tg = { list: [], sel: null }; tgSols = [];
+  tg = { list: tg.list.filter(x => x.lock), sel: null }; tgSols = []; // låse bliver stående til næste ændring
   closeModal(); syncDirty(); paintList(); showDiff(before);
   undoToast(s.acts.length === 1 ? s.acts[0] : s.acts.length + ' ændringer er lavet');
 }
@@ -2228,24 +2296,25 @@ document.addEventListener('click', async ev => {
     case 'musSheet': if (draft) openMusSheet(el.dataset.m); break;
     case 'hmCell': {
       if (!draft) break; const d = draft.days[+el.dataset.d]; if (!d) break;
-      const m = el.dataset.m; tg.sel = tg.sel && tg.sel.m === m && tg.sel.id === d._id ? null : { m, id: d._id }; paintPmus(); break;
+      const m = el.dataset.m; tg.sel = tg.sel && !tg.sel.tot && tg.sel.m === m && tg.sel.id === d._id ? null : { m, id: d._id }; paintPmus(); break;
     }
     case 'tgStep': tgStep(+el.dataset.v); break;
     case 'hmToggle': hmOpen = !hmOpen; lsSet(LS_HMOPEN, hmOpen); if (!hmOpen) tg.sel = null; paintPmus(); break;
-    case 'hmMax': {
+    case 'hmTot': {
       const d = draft && draft.days[+el.dataset.d]; if (!d) break;
-      tg.sel = tg.sel && tg.sel.max && tg.sel.id === d._id ? null : { max: true, id: d._id }; paintPmus(); break;
+      tg.sel = tg.sel && tg.sel.tot && tg.sel.id === d._id ? null : { tot: true, id: d._id }; paintPmus(); break;
     }
+    case 'tgLock': tgLock(); break;
     case 'maxStep': {
-      const d = draft && tg.sel && tg.sel.max && draft.days.find(x => x._id === tg.sel.id); if (!d) break;
+      const d = draft && tg.sel && tg.sel.tot && draft.days.find(x => x._id === tg.sel.id); if (!d) break;
       snap('maks sæt på ' + dayNm(d), 'max:' + d._id);
       const v = dayMax(d), nv = Math.max(0, Math.min(40, v ? v + +el.dataset.v : (+el.dataset.v > 0 ? daySets(d) || MAX_DEFAULT : 0)));
       d.max = nv; syncDirty(); paintList(); break;
     }
-    case 'tgPick': { const x = tg.list[+el.dataset.i]; if (x){ tg.sel = { m: x.m, id: x.id }; paintPmus(); } break; }
-    case 'tgRm': { const x = tg.list.splice(+el.dataset.i, 1)[0]; if (x && tg.sel && tg.sel.m === x.m && tg.sel.id === x.id) tg.sel = null; paintPmus(); break; }
+    case 'tgPick': { const x = tg.list[+el.dataset.i]; if (x){ tg.sel = x.tot ? { tot: true, id: x.id } : { m: x.m, id: x.id }; paintPmus(); } break; }
+    case 'tgRm': { tg.list.splice(+el.dataset.i, 1); paintPmus(); break; }
     case 'tgClear': tg = { list: [], sel: null }; paintPmus(); break;
-    case 'tgSolve': if (draft && (tg.list.length || draft.days.some(d => dayMax(d) && daySets(d) > dayMax(d)))) openSolve(); break;
+    case 'tgSolve': if (draft) openSolve(); break;
     case 'tgUse': useSolution(+el.dataset.k); break;
     case 'tgAdd': {
       const x = tg.list[+el.dataset.i]; if (!x) break; const di = draft.days.findIndex(d => d._id === x.id); if (di < 0) break;
