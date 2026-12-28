@@ -428,6 +428,26 @@
   .cseff tr.me td:first-child{color:var(--text);font-weight:650}
   .cseff .eq{color:var(--dim)} .cseff b{font-weight:700}
   .cseff em{display:block;font-style:normal;font-size:11.5px;color:var(--text)} .cseff em.up{color:#9cc0ff}
+
+  .hmc.tg{outline:2px solid #e8eefc;outline-offset:-2px;font-size:12px;white-space:nowrap;overflow:hidden;letter-spacing:-.3px}
+  .hmc.tg s{opacity:.55;font-weight:600;margin-right:2px;text-decoration:none}
+  .hmc.tg s::after{content:'→';margin-left:1px}
+  .hmc.sel{box-shadow:0 0 0 2px #0b1220,0 0 0 4px #9cc0ff}
+  .tgdock{position:sticky;bottom:calc(140px + env(safe-area-inset-bottom));z-index:4;margin:12px -6px 0;padding:8px 6px;border-radius:16px;background:var(--card);box-shadow:0 -6px 18px #0009}
+  .tgdock > * + *{margin-top:8px}
+  .tgbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid #3a5fa8}
+  .tgl{min-width:0} .tgl b{display:block;font-size:15px} .tgl span{font-size:12.5px;color:var(--muted)}
+  .tgbar .stepper{flex:none;grid-template-columns:44px minmax(64px,auto) 44px;height:44px} .tgbar .stepper button{width:44px;height:42px;font-size:22px} .tgbar .stepper b{text-align:center;padding:0 4px;white-space:nowrap} .tgbar .was{color:var(--muted);font-weight:600}
+  .tglist{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .tgchip{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .tgchip button{padding:9px 12px;text-align:left;font-size:13.5px;flex:1;min-width:0}
+  .tgchip button b{font-weight:650}
+  .tgchip .x{flex:none;width:42px;text-align:center;color:var(--muted);border-left:1px solid var(--line)}
+  .tgact{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .tgact .primary{margin:0;height:46px} .tgact .secondary{margin:0;height:46px;padding:0 18px}
+  .tgsteps{margin:6px 0 4px;padding-left:20px;font-size:13.5px;line-height:1.45}
+  .tgsteps li{margin:2px 0}
+  .cseff .hit b{color:#9cc0ff} .cseff .miss{display:block;font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -459,7 +479,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
-let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, cs = null;
+let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, tg = { list: [], sel: null };
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
@@ -1260,7 +1280,7 @@ function attachStick(){
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)) };
-  draftOrig = deep(draft); undoStack = []; cs = null;
+  draftOrig = deep(draft); undoStack = []; tg = { list: [], sel: null };
   draftBase = draftMuscles(draftOrig.days);
   openDay = asNew ? 0 : -1; syncDirty(); paintList(); window.scrollTo(0, 0);
 }
@@ -1587,163 +1607,216 @@ function openMusSheet(M){
   modal(h);
 }
 
-// ---------- muskler pr. session (farvegitter med tal) ----------
+// ---------- muskler pr. session: farvegitter med tal, ønsker og samlet løsning ----------
 // Tallet er sæt for musklen på sessionen (sekundære muskler tæller ½); jo lysere felt, jo flere sæt.
+// Du kan sætte et ønsket antal sæt i så mange felter, du vil (tg.list), og bagefter få appen til at finde
+// de ændringer i programmet, der tilsammen rammer ønskerne bedst.
 const hmLevel = v => !v ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 4 ? 3 : 4;
 const half = v => { const w = Math.floor(v + 1e-9), r = v - w > 0.25; return w ? w + (r ? '½' : '') : (r ? '½' : '0'); };
+const tgFind = (m, id) => tg.list.findIndex(x => x.m === m && x.id === id);
+function cellVal(rows, m, id){ const r = rows.find(x => x.name === m); return (r && r.by[id]) || 0; }
+function tgPrune(){
+  const ids = new Set(draft.days.map(d => d._id));
+  tg.list = tg.list.filter(x => ids.has(x.id));
+  if (tg.sel && !ids.has(tg.sel.id)) tg.sel = null;
+}
 function pmusHtml(flash, cells){
   const rows = draftMuscles(), fc = cells || [], n = draft.days.length;
   let h = '<div class="mhd">Muskler pr. session</div>';
   if (!n) return h + '<div class="cap">Tilføj en dag for at se fordelingen.</div>';
-  h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(24px,46px))">';
+  tgPrune(); tg.list = tg.list.filter(x => Math.abs(cellVal(rows, x.m, x.id) - x.t) > 1e-9);
+  h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(28px,48px))">';
   rows.forEach(r => {
     h += '<button class="hmn' + (r.sets ? '' : ' zero') + '" data-a="musSheet" data-m="' + esc(r.name) + '">' + esc(r.name) + '</button>';
     draft.days.forEach((d, di) => {
-      const v = r.by[d._id] || 0;
-      h += '<button class="hmc q' + hmLevel(v) + (fc.includes(r.name + '|' + d._id) ? ' flash' : '') + '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di +
-           '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + half(v) + ' sæt') + '">' + (v ? half(v) : '') + '</button>';
+      const v = r.by[d._id] || 0, ti = tgFind(r.name, d._id), sel = tg.sel && tg.sel.m === r.name && tg.sel.id === d._id;
+      const t = ti >= 0 ? tg.list[ti].t : null, shown = t === null ? v : t;
+      h += '<button class="hmc q' + hmLevel(shown) + (t !== null ? ' tg' : '') + (sel ? ' sel' : '') + (fc.includes(r.name + '|' + d._id) ? ' flash' : '') +
+           '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di + '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + half(v) + ' sæt' + (t !== null ? ', ønsket ' + half(t) : '')) + '">' +
+           (t !== null ? '<s>' + half(v) + '</s>' + half(t) : v ? half(v) : '') + '</button>';
     });
   });
-  return h + '</div><div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
-    'Tryk på et felt og vælg et nyt antal sæt, så finder appen den ændring i programmet, der passer bedst. Tryk på navnet for at se øvelserne.</div>';
-}
-// Øvelser på sessionen, der giver musklen sæt: primær først, derefter flest sæt
-function cellSources(m, di){
-  return draft.days[di].exercises.map((e, ei) => {
-    const k = exMus(exInfo(e.name)).indexOf(m);
-    return k < 0 ? null : { ei, name: e.name, sets: +e.sets || 0, w: (+e.sets || 0) * (k ? 0.5 : 1), prim: !k };
-  }).filter(Boolean).sort((a, b) => (b.prim - a.prim) || (b.w - a.w));
-}
-// Hvor meget musklen trænes på sessioner lige efter hinanden (rundt, så sidste og første session også tæller)
-function adjLoad(r, days){
-  const v = days.map(d => r.by[d._id] || 0); if (v.length < 2) return 0;
-  let s = 0; for (let i = 0; i < v.length; i++) s += Math.min(v[i], v[(i + 1) % v.length]);
-  return v.length === 2 ? s / 2 : s;
-}
-function openCell(m, di){
-  const r = draftMuscles().find(x => x.name === m), v = (r && r.by[draft.days[di]._id]) || 0;
-  cs = { m, d: di, c: v, t: v, all: false, res: [] };
-  modal('<div id="csBody"></div>'); csPaint();
-}
-// Alle enkeltændringer, der flytter tallet mod målet: færre/flere sæt, fjern, flyt eller byt med en øvelse på en anden session.
-function csCandidates(){
-  const { m, d, t, c } = cs, days = draft.days, D = days[d], out = [];
-  const wOf = name => { const k = exMus(exInfo(name)).indexOf(m); return k < 0 ? 0 : k ? 0.5 : 1; };
-  const has = (di, name, skip) => days[di].exercises.some((e, i) => e.name === name && i !== skip);
-  const dn = i => dayNm(days[i]);
-  D.exercises.forEach((e, ei) => {
-    const w = wOf(e.name); if (!w) return;
-    const s = +e.sets || 0, need = s + (t - c) / w;
-    [...new Set([Math.round(need), Math.floor(need), Math.ceil(need)])].forEach(ns => {
-      if (ns === s || ns > 20) return;
-      const nd = deep(days);
-      if (ns <= 0){ nd[d].exercises.splice(ei, 1); out.push({ nd, t: 'Fjern ' + e.name + ' fra ' + dn(d) }); }
-      else { nd[d].exercises[ei].sets = ns; out.push({ nd, t: e.name + ': ' + s + ' → ' + ns + ' sæt' }); }
-    });
-  });
-  if (t < c){
-    D.exercises.forEach((e, ei) => {
-      if (!wOf(e.name)) return;
-      days.forEach((K, ki) => {
-        if (ki === d || has(ki, e.name)) return;
-        { const nd = deep(days), [x] = nd[d].exercises.splice(ei, 1); nd[ki].exercises.push(x); out.push({ nd, t: 'Flyt ' + e.name + ' til ' + dn(ki) }); }
-        K.exercises.forEach((y, yi) => {
-          if (has(d, y.name, ei)) return;
-          const nd = deep(days), x = nd[d].exercises[ei]; nd[d].exercises[ei] = nd[ki].exercises[yi]; nd[ki].exercises[yi] = x;
-          out.push({ nd, t: 'Byt ' + e.name + ' med ' + y.name + ' fra ' + dn(ki) });
-        });
-      });
-    });
-  } else {
-    days.forEach((K, ki) => {
-      if (ki === d) return;
-      K.exercises.forEach((y, yi) => {
-        if (!wOf(y.name) || has(d, y.name)) return;
-        { const nd = deep(days), [x] = nd[ki].exercises.splice(yi, 1); nd[d].exercises.push(x); out.push({ nd, t: 'Flyt ' + y.name + ' fra ' + dn(ki) + ' hertil' }); }
-        D.exercises.forEach((e, ei) => {
-          if (has(ki, e.name, yi)) return;
-          const nd = deep(days), x = nd[d].exercises[ei]; nd[d].exercises[ei] = nd[ki].exercises[yi]; nd[ki].exercises[yi] = x;
-          out.push({ nd, t: 'Byt ' + e.name + ' med ' + y.name + ' fra ' + dn(ki) });
-        });
-      });
-    });
+  h += '</div>';
+  if (tg.list.length) h += '<div class="tglist">' + tg.list.map((x, i) => {
+    const d = draft.days.find(y => y._id === x.id), c = cellVal(rows, x.m, x.id);
+    return '<div class="tgchip"><button data-a="tgPick" data-i="' + i + '"><b>' + esc(x.m) + '</b> · ' + esc(dayNm(d)) + ': ' + half(c) + ' → ' + half(x.t) + '</button>' +
+           '<button class="x" data-a="tgRm" data-i="' + i + '" aria-label="Fjern ønsket">✕</button></div>';
+  }).join('') + '</div>';
+  // Vælger og knapper ligger i en bund, der bliver på skærmen, så de kan nås uanset hvor i gitteret du har trykket
+  if (tg.sel || tg.list.length){
+    h += '<div class="tgdock">';
+    if (tg.sel){
+      const d = draft.days.find(x => x._id === tg.sel.id), c = cellVal(rows, tg.sel.m, tg.sel.id), ti = tgFind(tg.sel.m, tg.sel.id), t = ti >= 0 ? tg.list[ti].t : c;
+      h += '<div class="tgbar"><div class="tgl"><b>' + esc(tg.sel.m) + '</b><span>' + esc(dayNm(d)) + '</span></div>' +
+           '<div class="stepper"><button data-a="tgStep" data-v="-1" aria-label="Færre sæt"' + (t <= 0 ? ' disabled' : '') + '>−</button><b>' +
+           (t === c ? half(c) : '<span class="was">' + half(c) + ' →</span> ' + half(t)) + '</b><button data-a="tgStep" data-v="1" aria-label="Flere sæt"' + (t >= 20 ? ' disabled' : '') + '>+</button></div></div>';
+    }
+    if (tg.list.length) h += '<div class="tgact"><button class="primary" data-a="tgSolve">Find løsning på ' + tg.list.length + (tg.list.length === 1 ? ' ændring' : ' ændringer') + '</button>' +
+      '<button class="secondary" data-a="tgClear">Ryd</button></div>';
+    h += '</div>';
   }
-  // Lavest score først. Rammer den ikke målet præcist, koster det meget. En muskel, der mister en session, koster også meget.
-  // Derefter: andre musklers sæt pr. session og pr. uge, om ugens sæt for musklen selv ændrer sig, om muskler trænes
-  // tungt på sessioner lige efter hinanden, og om sessionerne bliver skæve i antal øvelser.
-  const base = draftMuscles(), bAdj = base.map(r => adjLoad(r, days));
-  const spread = ds => { const a = ds.map(x => x.exercises.length); return Math.max(...a) - Math.min(...a); }, bImb = spread(days);
-  const res = [];
-  out.forEach(o => {
-    const a = draftMuscles(o.nd), r = a.find(x => x.name === m).by[D._id] || 0, err = Math.abs(r - t);
-    if (err >= Math.abs(c - t) - 1e-9) return;
-    let s = 30 * err; const ch = [];
-    a.forEach((x, i) => {
-      const b = base[i]; let dc = 0;
-      days.forEach(dd => { dc += Math.abs((x.by[dd._id] || 0) - (b.by[dd._id] || 0)); });
-      const dt = Math.abs(x.sets - b.sets);
-      if (x.freq < b.freq) s += 8 * (b.freq - x.freq);
-      // For musklen selv: ugens sæt må gerne blive, men det koster lidt at rykke dens sæt på andre sessioner
-      s += x.name === m ? 1.5 * dt + 0.5 * (dc - Math.abs(r - c)) : dc + 2 * dt;
-      s += adjLoad(x, o.nd) - bAdj[i];
-      if (dc || dt) ch.push({ name: x.name, b, a: x, lost: x.freq < b.freq, gained: x.freq > b.freq });
-    });
-    s += 2 * Math.max(0, spread(o.nd) - bImb);
-    res.push({ ...o, s, r, err, ch });
-  });
-  return res.sort((p, q) => p.s - q.s);
+  if (!tg.sel && !tg.list.length) h += '<div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
+    'Tryk på et felt og vælg det antal sæt, du vil have. Du kan ændre så mange felter, du vil, og så finder appen én løsning på det hele. Tryk på navnet for at se øvelserne.</div>';
+  else if (tg.sel && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
+  return h;
 }
-function csEffHtml(o){
-  const days = draft.days, ch = o.ch.slice().sort((x, y) => (y.name === cs.m) - (x.name === cs.m));
-  const cols = days.map((dd, i) => i).filter(i => ch.some(c => (c.a.by[days[i]._id] || 0) !== (c.b.by[days[i]._id] || 0)));
-  const wk = ch.some(c => c.a.sets !== c.b.sets);
-  const cell = (b, a) => b === a ? '<span class="eq">' + half(a) + '</span>' : '<b>' + half(b) + ' → ' + half(a) + '</b>';
+// Trin på 1 sæt; står tallet på et halvt, går første tryk til nærmeste hele tal
+function tgStep(v){
+  if (!tg.sel) return;
+  const rows = draftMuscles(), c = cellVal(rows, tg.sel.m, tg.sel.id), i = tgFind(tg.sel.m, tg.sel.id), t = i >= 0 ? tg.list[i].t : c;
+  const nt = Math.max(0, Math.min(20, t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v));
+  if (nt === c){ if (i >= 0) tg.list.splice(i, 1); }
+  else if (i >= 0) tg.list[i].t = nt;
+  else tg.list.push({ m: tg.sel.m, id: tg.sel.id, t: nt });
+  paintPmus();
+}
+
+// ---------- søgning efter en løsning ----------
+// Bjælkesøgning: op til 4 skridt, hvor hvert skridt er ét sæt mere/mindre, fjern en øvelse, flyt den til en anden
+// session eller byt to øvelser mellem sessioner. Kun skridt, der rører en øvelse, som rammer en af de muskler, du har ønsker for.
+// Score (lavest er bedst): ramte ønsker vejer tungest (30 pr. sæt ved siden af), en muskel, der mister en session (8),
+// felter uden ønsker, der ændrer sig (1 pr. sæt), ugens sæt pr. muskel i forhold til det, ønskerne lægger op til (1,5–2 pr. sæt),
+// tung træning af samme muskel på sessioner lige efter hinanden, skæv fordeling af øvelser og antal skridt (1,5 pr. skridt).
+function solveTargets(){
+  const M = boot.muscles, nm = M.length, mi = {}; M.forEach((m, i) => { mi[m] = i; });
+  const W = {}; boot.exercises.forEach(e => { W[e.name] = [e.muscle, e.m2, e.m3].map((m, k) => m && mi[m] !== undefined ? [mi[m], k ? 0.5 : 1] : null).filter(Boolean); });
+  const days0 = draft.days, nd = days0.length, dIdx = {}; days0.forEach((d, i) => { dIdx[d._id] = i; });
+  const T = tg.list.map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t })).filter(x => x.m !== undefined && x.d !== undefined);
+  const tset = new Set(T.map(x => x.m * nd + x.d)), tmus = new Set(T.map(x => x.m));
+  const grid = days => { const g = new Float64Array(nm * nd); days.forEach((d, di) => d.exercises.forEach(e => { const s = +e.sets || 0; (W[e.name] || []).forEach(([m, f]) => { g[m * nd + di] += s * f; }); })); return g; };
+  const g0 = grid(days0), tot = g => { const a = new Float64Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) a[m] += g[m * nd + d]; return a; };
+  const freq = g => { const a = new Int8Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) if (g[m * nd + d] > 1e-9) a[m]++; return a; };
+  const adj = g => { if (nd < 2) return 0; let s = 0; for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) s += Math.min(g[m * nd + d], g[m * nd + (d + 1) % nd]); return nd === 2 ? s / 2 : s; };
+  const spread = cnt => Math.max(...cnt) - Math.min(...cnt);
+  const t0 = tot(g0), f0 = freq(g0), a0 = adj(g0), cnt0 = days0.map(d => d.exercises.length), sp0 = spread(cnt0);
+  const implT = Float64Array.from(t0), implF = Int8Array.from(f0);
+  T.forEach(x => { const c = g0[x.m * nd + x.d]; implT[x.m] += x.t - c; if (c > 1e-9 && x.t <= 1e-9) implF[x.m]--; if (c <= 1e-9 && x.t > 1e-9) implF[x.m]++; });
+  const score = (g, cnt, steps) => {
+    let s = 0, err = 0;
+    T.forEach(x => { err += Math.abs(g[x.m * nd + x.d] - x.t); });
+    s += 30 * err;
+    for (let i = 0; i < nm * nd; i++) if (!tset.has(i)) s += Math.abs(g[i] - g0[i]);
+    const tt = tot(g), ff = freq(g);
+    for (let m = 0; m < nm; m++){
+      s += Math.abs(tt[m] - implT[m]) * (tmus.has(m) ? 1.5 : 2);
+      if (ff[m] < implF[m]) s += 8 * (implF[m] - ff[m]); else if (ff[m] > implF[m]) s += 1 * (ff[m] - implF[m]);
+    }
+    s += adj(g) - a0 + 2 * Math.max(0, spread(cnt) - sp0) + 1.5 * steps;
+    return { s, err };
+  };
+  const rel = name => (W[name] || []).some(([m]) => tmus.has(m));
+  const has = (days, di, name, skip) => days[di].exercises.some((e, i) => e.name === name && i !== skip);
+  const add = (g, name, di, sets, sign) => { (W[name] || []).forEach(([m, f]) => { g[m * nd + di] += sign * sets * f; }); };
+  // Mulige skridt fra en tilstand, med deres virkning på gitteret (så kun de bedste skal kopieres)
+  const moves = st => {
+    const out = [], D = st.days;
+    D.forEach((d, di) => d.exercises.forEach((e, ei) => {
+      const s = +e.sets || 0, r = rel(e.name);
+      if (r){
+        if (s < 20) out.push({ k: 'sets', di, ei, to: s + 1 });
+        if (s > 1) out.push({ k: 'sets', di, ei, to: s - 1 });
+        out.push({ k: 'rm', di, ei });
+        D.forEach((K, ki) => { if (ki !== di && !has(D, ki, e.name)) out.push({ k: 'move', di, ei, ki }); });
+      }
+      D.forEach((K, ki) => {
+        if (ki <= di) return;
+        K.exercises.forEach((y, yi) => {
+          if (!r && !rel(y.name)) return;
+          if (has(D, ki, e.name, yi) || has(D, di, y.name, ei)) return;
+          out.push({ k: 'swap', di, ei, ki, yi });
+        });
+      });
+    }));
+    return out;
+  };
+  const effect = (st, a) => {
+    const g = Float64Array.from(st.g), cnt = st.cnt.slice(), D = st.days, e = D[a.di].exercises[a.ei], s = +e.sets || 0;
+    if (a.k === 'sets') add(g, e.name, a.di, a.to - s, 1);
+    else if (a.k === 'rm'){ add(g, e.name, a.di, s, -1); cnt[a.di]--; }
+    else if (a.k === 'move'){ add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); cnt[a.di]--; cnt[a.ki]++; }
+    else { const y = D[a.ki].exercises[a.yi], sy = +y.sets || 0; add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); add(g, y.name, a.ki, sy, -1); add(g, y.name, a.di, sy, 1); }
+    return { g, cnt };
+  };
+  const dn = i => dayNm(days0[i]);
+  const apply = (st, a) => {
+    const D = st.days.map(d => ({ ...d, exercises: d.exercises.slice() })), e = D[a.di].exercises[a.ei];
+    let txt;
+    if (a.k === 'sets'){ D[a.di].exercises[a.ei] = { ...e, sets: a.to }; txt = e.name + ' på ' + dn(a.di) + ': ' + e.sets + ' → ' + a.to + ' sæt'; }
+    else if (a.k === 'rm'){ D[a.di].exercises.splice(a.ei, 1); txt = 'Fjern ' + e.name + ' fra ' + dn(a.di); }
+    else if (a.k === 'move'){ D[a.di].exercises.splice(a.ei, 1); D[a.ki].exercises.push(e); txt = 'Flyt ' + e.name + ' fra ' + dn(a.di) + ' til ' + dn(a.ki); }
+    else { const y = D[a.ki].exercises[a.yi]; D[a.di].exercises[a.ei] = y; D[a.ki].exercises[a.yi] = e; txt = 'Byt ' + e.name + ' (' + dn(a.di) + ') med ' + y.name + ' (' + dn(a.ki) + ')'; }
+    return { D, txt };
+  };
+  const key = (g, cnt) => Array.from(g, v => Math.round(v * 2)).join(',') + '|' + cnt.join(',');
+  const start = { days: days0.map(d => ({ ...d, exercises: d.exercises.slice() })), g: g0, cnt: cnt0, acts: [] };
+  const seen = new Map([[key(g0, cnt0), 0]]), found = [];
+  let beam = [start];
+  for (let depth = 1; depth <= 4 && beam.length; depth++){
+    const cand = [];
+    beam.forEach(st => moves(st).forEach(a => {
+      const { g, cnt } = effect(st, a), k = key(g, cnt);
+      if (seen.has(k) && seen.get(k) <= depth) return;
+      seen.set(k, depth);
+      const sc = score(g, cnt, depth);
+      cand.push({ st, a, g, cnt, sc, k });
+    }));
+    cand.sort((x, y) => x.sc.s - y.sc.s);
+    beam = cand.slice(0, 24).map(c => { const r = apply(c.st, c.a); return { days: r.D, g: c.g, cnt: c.cnt, acts: c.st.acts.concat(r.txt), sc: c.sc, k: c.k }; });
+    found.push(...beam);
+  }
+  const best = new Map();
+  found.forEach(x => { const b = best.get(x.k); if (!b || x.sc.s < b.sc.s) best.set(x.k, x); });
+  const base = score(g0, cnt0, 0);
+  // Et forslag, der bare er et bedre forslag plus ekstra skridt, vises ikke – kun reelt forskellige løsninger
+  const sorted = [...best.values()].filter(x => x.sc.s < base.s - 1e-9).sort((x, y) => x.sc.s - y.sc.s), keep = [];
+  sorted.forEach(x => { if (keep.length < 3 && !keep.some(k => k.acts.every(a => x.acts.includes(a)))) keep.push(x); });
+  return keep.map(x => ({ days: x.days, acts: x.acts, err: x.sc.err, hits: T.filter(t => Math.abs(x.g[t.m * nd + t.d] - t.t) < 1e-9).length, total: T.length }));
+}
+function tgEffHtml(sol){
+  const before = draftMuscles(), after = draftMuscles(sol.days), days = draft.days;
+  const rows = after.map((a, i) => ({ a, b: before[i] })).filter(({ a, b }) => days.some(d => (a.by[d._id] || 0) !== (b.by[d._id] || 0)) || a.sets !== b.sets);
+  const cols = days.map((d, i) => i).filter(i => rows.some(({ a, b }) => (a.by[days[i]._id] || 0) !== (b.by[days[i]._id] || 0)));
+  const wk = rows.some(({ a, b }) => a.sets !== b.sets);
+  const cell = (b, a, want) => {
+    const tx = b === a ? '<span class="eq">' + half(a) + '</span>' : '<b>' + half(b) + ' → ' + half(a) + '</b>';
+    if (want === null) return tx;
+    return Math.abs(a - want) < 1e-9 ? '<span class="hit">' + tx + '</span>' : tx + '<span class="miss">ønsket ' + half(want) + '</span>';
+  };
   let h = '<table class="cseff"><tr><th></th>' + cols.map(i => '<th>' + esc(dayNm(days[i])) + '</th>').join('') + (wk ? '<th>Uge</th>' : '') + '</tr>';
-  ch.forEach(c => {
-    h += '<tr' + (c.name === cs.m ? ' class="me"' : '') + '><td>' + esc(c.name) +
-      (c.lost ? '<em>mister en session</em>' : c.gained ? '<em class="up">får en session mere</em>' : '') + '</td>' +
-      cols.map(i => '<td>' + cell(c.b.by[days[i]._id] || 0, c.a.by[days[i]._id] || 0) + '</td>').join('') +
-      (wk ? '<td>' + cell(c.b.sets, c.a.sets) + '</td>' : '') + '</tr>';
+  rows.sort((x, y) => (tg.list.some(t => t.m === y.a.name) - tg.list.some(t => t.m === x.a.name))).forEach(({ a, b }) => {
+    const mine = tg.list.some(t => t.m === a.name);
+    h += '<tr' + (mine ? ' class="me"' : '') + '><td>' + esc(a.name) + (a.freq < b.freq ? '<em>mister en session</em>' : a.freq > b.freq ? '<em class="up">får en session mere</em>' : '') + '</td>' +
+      cols.map(i => { const ti = tgFind(a.name, days[i]._id); return '<td>' + cell(b.by[days[i]._id] || 0, a.by[days[i]._id] || 0, ti >= 0 ? tg.list[ti].t : null) + '</td>'; }).join('') +
+      (wk ? '<td>' + cell(b.sets, a.sets, null) + '</td>' : '') + '</tr>';
   });
   return h + '</table>';
 }
-function csPaint(){
-  const body = document.getElementById('csBody'); if (!body || !cs) return;
-  const { m, d, c, t } = cs, D = draft.days[d], srcs = cellSources(m, d);
-  let h = '<h3>' + esc(m) + '</h3><div class="sub">' + esc(dayNm(D)) + '</div>';
-  h += '<div class="cst"><button class="btn" data-a="csStep" data-v="-1"' + (t <= 0 ? ' disabled' : '') + ' aria-label="Færre sæt">−</button>' +
-       '<div class="csn" aria-live="polite">' + (t === c ? '<b>' + half(c) + '</b>' : '<span>' + half(c) + ' →</span> <b>' + half(t) + '</b>') + '<small>sæt</small></div>' +
-       '<button class="btn" data-a="csStep" data-v="1"' + (t >= 20 ? ' disabled' : '') + ' aria-label="Flere sæt">+</button></div>';
-  h += '<div class="pklbl">Kommer fra</div>' + (srcs.length ? '<div class="cssrc">' + srcs.map(s => '<div><span>' + esc(s.name) + '</span><span>' + s.sets + ' sæt' + (s.prim ? '' : ' × ½') + '</span></div>').join('') + '</div>'
-       : '<div class="pknote" style="margin:0">Ingen øvelser på ' + esc(dayNm(D)) + ' rammer ' + esc(m) + '.</div>');
-  cs.res = [];
-  if (t === c) h += '<div class="pknote">Tryk − eller + for at vælge, hvor mange sæt ' + esc(m) + ' skal have på ' + esc(dayNm(D)) + '.</div>';
-  else {
-    const res = cs.res = csCandidates(), shown = cs.all ? res : res.slice(0, 3);
-    const addBtn = '<button class="pknew" data-a="csAdd">+ Tilføj en ny øvelse til ' + esc(dayNm(D)) + '</button>';
-    // Trænes musklen slet ikke på sessionen, er en ny øvelse det mest oplagte, så den står først
-    if (t > c && !c) h += addBtn;
-    h += '<div class="pklbl">' + (t > c && !c ? 'Eller flyt en øvelse' : 'Forslag') + '</div>';
-    if (!res.length) h += '<div class="pknote" style="margin:0">Ingen enkelt ændring i programmet giver det. Prøv et andet tal' + (t > c ? ', eller tilføj en ny øvelse.' : '.') + '</div>';
-    h += shown.map((o, k) => '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="csGo" data-k="' + k + '"><span class="t">' + esc(o.t) + (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span>' +
-      (o.err ? '<span class="s">Giver ' + half(o.r) + ' i stedet for ' + half(t) + '</span>' : '') + csEffHtml(o) + '</button>').join('');
-    if (!cs.all && res.length > 3) h += '<button class="pknew" data-a="csMore">Vis alle ' + res.length + ' forslag</button>';
-    if (t > c && c) h += addBtn;
-  }
-  h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Luk</button>';
-  body.innerHTML = h;
+let tgSols = [];
+function openSolve(){
+  modal('<h3>Finder en løsning…</h3>');
+  setTimeout(() => {
+    tgSols = solveTargets();
+    let h = '<h3>Forslag</h3><div class="sub">' + tg.list.length + (tg.list.length === 1 ? ' ønsket ændring' : ' ønskede ændringer') + '</div>';
+    if (!tgSols.length) h += '<div class="pknote">Jeg kunne ikke finde ændringer i programmet, der kommer tættere på dine ønsker. Prøv andre tal, eller tilføj en ny øvelse til sessionen.</div>';
+    h += tgSols.map((s, k) => '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="tgUse" data-k="' + k + '"><span class="t">' +
+      (s.hits === s.total ? 'Rammer ' + (s.total === 1 ? 'ønsket' : 'alle ' + s.total + ' ønsker') : 'Rammer ' + s.hits + ' af ' + s.total + ' ønsker') +
+      (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span><ol class="tgsteps">' + s.acts.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol>' + tgEffHtml(s) + '</button>').join('');
+    // Ønsker om flere sæt kan også løses med en ny øvelse, som du selv vælger
+    const rows = draftMuscles(), ups = tg.list.map((x, i) => ({ x, i, c: cellVal(rows, x.m, x.id) })).filter(o => o.x.t > o.c);
+    if (ups.length) h += '<div class="pklbl">Eller tilføj en ny øvelse</div>' + ups.map(o => '<button class="pknew" style="margin-top:6px" data-a="tgAdd" data-i="' + o.i + '">+ ' +
+      esc(o.x.m) + ' på ' + esc(dayNm(draft.days.find(d => d._id === o.x.id))) + '</button>').join('');
+    h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Tilbage til gitteret</button>';
+    const f = document.querySelector('#modal .fin'); if (f) f.innerHTML = h;
+  }, 30);
 }
-// Trin på 1 sæt; står tallet på et halvt, går første tryk til nærmeste hele tal
-function csStep(v){
-  const t = cs.t, nt = t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v;
-  cs.t = Math.max(0, Math.min(20, nt)); cs.all = false; csPaint();
-}
-function csCommit(k){
-  const o = cs && cs.res[k]; if (!o) return;
+function useSolution(k){
+  const s = tgSols[k]; if (!s) return;
   const before = draftMuscles();
-  snap(o.t.charAt(0).toLowerCase() + o.t.slice(1));
-  draft.days = o.nd;
-  cs = null; closeModal(); syncDirty(); paintList(); showDiff(before); undoToast(o.t);
+  snap(s.acts.length === 1 ? s.acts[0].charAt(0).toLowerCase() + s.acts[0].slice(1) : s.acts.length + ' ændringer fra forslaget');
+  draft.days = s.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }));
+  tg = { list: [], sel: null }; tgSols = [];
+  closeModal(); syncDirty(); paintList(); showDiff(before);
+  undoToast(s.acts.length === 1 ? s.acts[0] : s.acts.length + ' ændringer er lavet');
 }
 
 // ---------- træk for at flytte (programeditor) ----------
@@ -1869,7 +1942,7 @@ function showNewForm(){
     '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
-function closeModal(){ pk = null; cs = null; document.getElementById('modal').innerHTML = ''; }
+function closeModal(){ pk = null; document.getElementById('modal').innerHTML = ''; }
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
@@ -2064,13 +2137,19 @@ document.addEventListener('click', async ev => {
     case 'exAddP': openPicker({ mode: 'add', di: +el.dataset.d }); break;
     case 'exSwap': openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'musSheet': if (draft) openMusSheet(el.dataset.m); break;
-    case 'hmCell': { if (!draft) break; const di = +el.dataset.d; if (draft.days[di]) openCell(el.dataset.m, di); break; }
-    case 'csStep': if (cs) csStep(+el.dataset.v); break;
-    case 'csMore': if (cs){ cs.all = true; csPaint(); } break;
-    case 'csGo': csCommit(+el.dataset.k); break;
-    case 'csAdd': {
-      if (!cs) break; const m = cs.m, d = cs.d; closeModal();
-      openPicker({ mode: 'muscle', di: -1, muscle: m }); pk.day = d; pk.dayManual = true; break;
+    case 'hmCell': {
+      if (!draft) break; const d = draft.days[+el.dataset.d]; if (!d) break;
+      const m = el.dataset.m; tg.sel = tg.sel && tg.sel.m === m && tg.sel.id === d._id ? null : { m, id: d._id }; paintPmus(); break;
+    }
+    case 'tgStep': tgStep(+el.dataset.v); break;
+    case 'tgPick': { const x = tg.list[+el.dataset.i]; if (x){ tg.sel = { m: x.m, id: x.id }; paintPmus(); } break; }
+    case 'tgRm': { const x = tg.list.splice(+el.dataset.i, 1)[0]; if (x && tg.sel && tg.sel.m === x.m && tg.sel.id === x.id) tg.sel = null; paintPmus(); break; }
+    case 'tgClear': tg = { list: [], sel: null }; paintPmus(); break;
+    case 'tgSolve': if (tg.list.length) openSolve(); break;
+    case 'tgUse': useSolution(+el.dataset.k); break;
+    case 'tgAdd': {
+      const x = tg.list[+el.dataset.i]; if (!x) break; const di = draft.days.findIndex(d => d._id === x.id); if (di < 0) break;
+      closeModal(); openPicker({ mode: 'muscle', di: -1, muscle: x.m }); pk.day = di; pk.dayManual = true; break;
     }
     case 'msSwap': closeModal(); openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'msAdd': closeModal(); openPicker({ mode: 'muscle', di: -1, muscle: el.dataset.m }); break;
