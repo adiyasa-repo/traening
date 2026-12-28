@@ -397,6 +397,34 @@
   .msex{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:11px 14px;border-top:1px solid var(--line);font-size:14.5px}
   .msex span:last-child{color:var(--muted);white-space:nowrap}
   .msnone{padding:11px 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--dim)}
+
+  /* muskler pr. session */
+  .hm{display:grid;gap:5px 6px;align-items:center}
+  .hmn{text-align:left;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;height:26px;color:var(--text)}
+  .hmn.zero{color:var(--dim)}
+  .hmc{height:26px;width:100%;border-radius:7px;transition:background .25s}
+  .q0{background:transparent;border:1px dashed #2c3648}
+  .q1{background:#233760} .q2{background:#3159a8} .q3{background:#5585ea} .q4{background:#a8c8ff}
+  .hmc.sel{outline:2px solid #e8eefc;outline-offset:1px}
+  .hmc.tgt{outline:1.5px dashed #9cc0ff;outline-offset:1px}
+  .hmc.flash{animation:hmpop .9s ease}
+  @keyframes hmpop{0%{transform:scale(1)}30%{transform:scale(1.15);box-shadow:0 0 0 2px #cfe0ff}100%{transform:scale(1)}}
+  .hmlg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 2px 0;font-size:12px;color:var(--muted)}
+  .hmlg .q{display:inline-block;width:20px;height:14px;border-radius:4px;margin-left:4px}
+  .hmlg .q:first-child{margin-left:0}
+  .hmhint{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:13.5px;color:#cfe0ff}
+  .hmhint .btn{flex:none}
+  .mvsrc{display:flex;flex-wrap:wrap;gap:6px}
+  .mvo{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--card2)}
+  .mvo.best{border-color:#3a5fa8}
+  .mvo .t{display:block;font-weight:650;font-size:15px;line-height:1.3}
+  .mvo .s{display:block;font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+  .mvb{font-size:11px;font-weight:650;padding:2px 8px;border-radius:999px;background:#1b2a47;color:#cfe0ff;margin-left:8px;vertical-align:2px}
+  .mvr{display:grid;grid-template-columns:minmax(0,1fr) 24px 24px 18px 24px 24px;gap:4px;align-items:center;font-size:13px;color:var(--muted);margin-top:4px}
+  .mvr em{font-style:normal;color:var(--text);font-size:12px} .mvr em.up{color:#9cc0ff}
+  .mvr.hd span{font-size:11px;color:var(--dim);text-align:center}
+  .mvc{display:block;height:16px;border-radius:4px}
+  .mvr .ar{text-align:center;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -428,7 +456,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let boot = lsGet(LS_BOOT);
 let st = lsGet(LS_STATE) || { session: null, queue: [], tab: 'train' };
 if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 };
-let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null;
+let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, hmSel = null, mv = null;
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'ex', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
@@ -1167,31 +1195,31 @@ function ebarStatus(diff){
 }
 // Vis hvad den seneste ændring gjorde ved musklerne, fx "Quads +2 · Glutes +1"
 function showDiff(before){
-  const after = draftMuscles(), parts = [], changed = [];
-  after.forEach((m, i) => { const dv = m.sets - before[i].sets; if (dv){ parts.push(m.name + ' ' + (dv > 0 ? '+' : '−') + fmtN(Math.abs(dv))); changed.push(m.name); } });
-  paintPmus(changed);
+  const after = draftMuscles(), parts = [], changed = [], cells = [];
+  after.forEach((m, i) => {
+    const b = before[i], dv = m.sets - b.sets, bb = b.by || {};
+    if (dv){ parts.push(m.name + ' ' + (dv > 0 ? '+' : '−') + fmtN(Math.abs(dv))); changed.push(m.name); }
+    new Set([...Object.keys(m.by), ...Object.keys(bb)]).forEach(id => { if ((m.by[id] || 0) !== (bb[id] || 0)) cells.push(m.name + '|' + id); });
+  });
+  paintPmus(changed, cells);
   const st = document.getElementById('ebarSt'); if (st) st.innerHTML = ebarStatus(parts.join(' · '));
   clearTimeout(diffTimer);
   diffTimer = setTimeout(() => { const s = document.getElementById('ebarSt'); if (s && draft) s.innerHTML = ebarStatus(); if (draft) paintPmus(); }, 3500);
 }
 function draftMuscles(list){
   const mm = {}; boot.exercises.forEach(e => { mm[e.name] = [e.muscle, e.m2, e.m3]; });
-  const sets = {}, days = {};
+  const sets = {}, days = {}, by = {};
   (list || draft.days).forEach((d, di) => d.exercises.forEach(e => {
     (mm[e.name] || []).forEach((m, i) => {
       if (!m) return;
-      sets[m] = (sets[m] || 0) + (+e.sets || 0) * (i ? 0.5 : 1);
+      const v = (+e.sets || 0) * (i ? 0.5 : 1), k = d._id || String(di);
+      sets[m] = (sets[m] || 0) + v;
       (days[m] = days[m] || {})[di] = 1;
+      (by[m] = by[m] || {})[k] = (by[m][k] || 0) + v;
     });
   }));
-  return boot.muscles.map(m => ({ name: m, sets: sets[m] || 0, freq: Object.keys(days[m] || {}).length }));
-}
-function pmusHtml(flash){
-  const rows = draftMuscles(), fl = flash || [], half = Math.ceil(rows.length / 2);
-  const col = list => '<div><div class="mr mh"><span></span><span>Sæt</span><span>Dage</span></div>' + list.map(r =>
-    '<div class="mr' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-a="musSheet" data-m="' + esc(r.name) + '" role="button" tabindex="0"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '</span></div>').join('') + '</div>';
-  return '<div class="mhd">Sæt pr. muskel</div><div class="mtab">' + col(rows.slice(0, half)) + col(rows.slice(half)) + '</div>' +
-    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt. Tryk på en muskel for at se, hvor sættene kommer fra.</div>';
+  // by: sæt pr. session (nøgle = dagens _id), bruges af farvegitteret
+  return boot.muscles.map(m => ({ name: m, sets: sets[m] || 0, freq: Object.keys(days[m] || {}).length, by: by[m] || {} }));
 }
 // Kun muskler, der er ændret siden programmet blev åbnet (eller sidst gemt)
 function changedMuscles(){
@@ -1209,8 +1237,8 @@ function mbarHtml(flash){
   }).join('');
 }
 // Opdater tabel og bjælke; i bjælken rulles der hen til den første muskel, der ændrede sig
-function paintPmus(flash){
-  const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(flash);
+function paintPmus(flash, cells){
+  const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(flash, cells);
   const mb = document.getElementById('stickbarIn'); if (!mb) return;
   const keep = mb.scrollLeft; mb.innerHTML = mbarHtml(flash); mb.scrollLeft = keep; showStick();
   const t = mb.querySelector('.mchip.flash');
@@ -1229,7 +1257,7 @@ function attachStick(){
 }
 function openDraft(p, asNew){
   draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)) };
-  draftOrig = deep(draft); undoStack = [];
+  draftOrig = deep(draft); undoStack = []; hmSel = null;
   draftBase = draftMuscles(draftOrig.days);
   openDay = asNew ? 0 : -1; syncDirty(); paintList(); window.scrollTo(0, 0);
 }
@@ -1556,6 +1584,114 @@ function openMusSheet(M){
   modal(h);
 }
 
+// ---------- muskler pr. session (farvegitter) og flyt mellem sessioner ----------
+// Farven viser sæt for musklen på den session: 0, ½–1, 1½–2, 2½–3½, 4+. Sekundære muskler tæller ½.
+const hmLevel = v => !v ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 4 ? 3 : 4;
+function hmSelDay(){ return hmSel ? draft.days.findIndex(d => d._id === hmSel.id) : -1; }
+function pmusHtml(flash, cells){
+  const rows = draftMuscles(), fc = cells || [], n = draft.days.length;
+  let h = '<div class="mhd">Muskler pr. session</div>';
+  if (!n) return h + '<div class="cap">Tilføj en dag for at se fordelingen.</div>';
+  if (hmSel && hmSelDay() < 0) hmSel = null;
+  h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(16px,46px))">';
+  rows.forEach(r => {
+    h += '<button class="hmn' + (r.sets ? '' : ' zero') + '" data-a="musSheet" data-m="' + esc(r.name) + '">' + esc(r.name) + '</button>';
+    draft.days.forEach((d, di) => {
+      const v = r.by[d._id] || 0, mine = hmSel && hmSel.m === r.name;
+      h += '<button class="hmc q' + hmLevel(v) + (mine && hmSel.id === d._id ? ' sel' : mine ? ' tgt' : '') +
+           (fc.includes(r.name + '|' + d._id) ? ' flash' : '') + '" data-a="hmCell" data-m="' + esc(r.name) + '" data-d="' + di +
+           '" aria-label="' + esc(r.name + ', ' + dayNm(d) + ': ' + fmtN(v) + ' sæt') + '" title="' + esc(dayNm(d) + ': ' + fmtN(v) + ' sæt') + '"></button>';
+    });
+  });
+  h += '</div>';
+  if (hmSel) return h + '<div class="hmhint"><span>Tryk på den session i rækken, som ' + esc(hmSel.m) + ' fra ' + esc(dayNm(draft.days[hmSelDay()])) +
+    ' skal flyttes til.</span><button class="btn" data-a="hmCancel">Annullér</button></div>';
+  return h + '<div class="hmlg"><span class="q q0"></span>0<span class="q q1"></span>½–1<span class="q q2"></span>1½–2<span class="q q3"></span>2½–3½<span class="q q4"></span>4+ sæt</div>' +
+    '<div class="cap">Hver kolonne er en session i programmets rækkefølge. Sekundære muskler tæller et halvt sæt. Tryk på et farvet felt for at flytte sættene til en anden session, eller på navnet for at se øvelserne.</div>';
+}
+// Øvelser på sessionen, der giver musklen sæt: primær først, derefter flest sæt
+function moveSources(m, src){
+  return draft.days[src].exercises.map((e, ei) => {
+    const k = exMus(exInfo(e.name)).indexOf(m);
+    return k < 0 ? null : { ei, name: e.name, sets: +e.sets || 0, w: (+e.sets || 0) * (k ? 0.5 : 1), prim: !k };
+  }).filter(Boolean).sort((a, b) => (b.prim - a.prim) || (b.w - a.w));
+}
+function openMove(m, src, tgt){
+  const srcs = moveSources(m, src); if (!srcs.length) return;
+  mv = { m, src, tgt, ei: srcs[0].ei, all: false };
+  modal('<div id="mvBody"></div>'); mvPaint();
+}
+// Alle måder at flytte øvelsen på: byt med hver øvelse på målsessionen, eller flyt uden at bytte.
+// Lavest score først: en muskel, der mister en session, vejer tungt; derefter hvor meget de andre muskler rykker,
+// om sessionerne bliver skæve i antal øvelser, og om musklen faktisk får færre sæt på den session, den flyttes fra.
+function mvOptions(){
+  const { m, src, tgt, ei } = mv, X = draft.days[src].exercises[ei], T = draft.days[tgt].exercises;
+  if (T.some(e => e.name === X.name)) return { blocked: X.name + ' er allerede på ' + dayNm(draft.days[tgt]) + '.', opts: [] };
+  const base = draftMuscles(), sid = draft.days[src]._id, tid = draft.days[tgt]._id;
+  const build = yi => {
+    const nd = deep(draft.days), x = nd[src].exercises[ei];
+    if (yi < 0){ nd[src].exercises.splice(ei, 1); nd[tgt].exercises.push(x); }
+    else { const y = nd[tgt].exercises[yi]; nd[src].exercises[ei] = y; nd[tgt].exercises[yi] = x; }
+    return nd;
+  };
+  const rate = nd => {
+    const a = draftMuscles(nd); let dist = 0, loss = 0, goal = 0;
+    const rowsCh = [];
+    a.forEach((r, i) => {
+      const b = base[i], bs = b.by[sid] || 0, bt = b.by[tid] || 0, as = r.by[sid] || 0, at = r.by[tid] || 0;
+      if (r.freq < b.freq) loss += b.freq - r.freq;
+      if (r.name === m) goal = bs - as; else dist += Math.abs(as - bs) + Math.abs(at - bt);
+      if (as !== bs || at !== bt) rowsCh.push({ name: r.name, bs, bt, as, at, lost: r.freq < b.freq, gained: r.freq > b.freq });
+    });
+    const imb = Math.abs(nd[src].exercises.length - nd[tgt].exercises.length) - Math.abs(draft.days[src].exercises.length - T.length);
+    return { s: 10 * loss + dist + 2 * Math.max(0, imb) - 3 * goal, rowsCh };
+  };
+  const opts = [];
+  T.forEach((y, yi) => {
+    if (draft.days[src].exercises.some((e, i) => i !== ei && e.name === y.name)) return; // ville give en dublet
+    const nd = build(yi); opts.push({ yi, y: y.name, sets: y.sets, nd, ...rate(nd) });
+  });
+  { const nd = build(-1); opts.push({ yi: -1, nd, ...rate(nd) }); }
+  opts.sort((a, b) => a.s - b.s);
+  return { opts };
+}
+function mvPaint(){
+  const body = document.getElementById('mvBody'); if (!body || !mv) return;
+  const { m, src, tgt } = mv, sd = draft.days[src], td = draft.days[tgt], srcs = moveSources(m, src);
+  const X = sd.exercises[mv.ei], r = mvOptions();
+  const lab = i => { const mm = dayNm(draft.days[i]).match(/(\S+)$/); return mm && mm[1].length <= 3 ? mm[1] : String(i + 1); };
+  let h = '<h3>Flyt ' + esc(m) + '</h3><div class="sub">Fra ' + esc(dayNm(sd)) + ' til ' + esc(dayNm(td)) + '</div>';
+  if (srcs.length > 1) h += '<div class="pklbl">Øvelse, der flyttes</div><div class="mvsrc">' + srcs.map(s =>
+    '<button class="pkc' + (s.ei === mv.ei ? ' on' : '') + '" data-a="mvSrc" data-e="' + s.ei + '">' + esc(s.name) + ' · ' + s.sets + (s.prim ? '' : ' × ½') + '</button>').join('') + '</div>';
+  if (r.blocked) { modalHtml(h + '<div class="pknote">' + esc(r.blocked) + (srcs.length > 1 ? ' Vælg en anden øvelse ovenfor.' : '') + '</div><button class="secondary" data-a="closeModal">Luk</button>'); return; }
+  h += '<div class="pklbl">Hvad skal ' + esc(dayNm(sd)) + ' have i stedet for ' + esc(X.name) + '?</div>';
+  const shown = mv.all ? r.opts : r.opts.slice(0, 3);
+  h += shown.map((o, k) => {
+    const t = o.yi < 0 ? 'Flyt uden at bytte' : 'Byt med ' + o.y;
+    const s = o.yi < 0 ? dayNm(sd) + ' får ' + (sd.exercises.length - 1) + ' øvelser, ' + dayNm(td) + ' får ' + (td.exercises.length + 1)
+                       : o.y + ' (' + o.sets + ' sæt) flyttes til ' + dayNm(sd);
+    const cell = (v, extra) => '<span class="mvc q' + hmLevel(v) + '" title="' + fmtN(v) + ' sæt"' + (extra || '') + '></span>';
+    const rows = '<div class="mvr hd"><span></span><span>' + esc(lab(src)) + '</span><span>' + esc(lab(tgt)) + '</span><span></span><span>' + esc(lab(src)) + '</span><span>' + esc(lab(tgt)) + '</span></div>' +
+      o.rowsCh.map(c => '<div class="mvr"><span>' + esc(c.name) + (c.lost ? ' <em>mister en session</em>' : c.gained ? ' <em class="up">får en session mere</em>' : '') + '</span>' +
+        cell(c.bs) + cell(c.bt) + '<span class="ar">→</span>' + cell(c.as) + cell(c.at) + '</div>').join('');
+    return '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="mvGo" data-y="' + o.yi + '"><span class="t">' + esc(t) + (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span>' +
+      '<span class="s">' + esc(s) + '</span>' + rows + '</button>';
+  }).join('');
+  if (!mv.all && r.opts.length > 3) h += '<button class="pknew" data-a="mvAll">Vis alle ' + r.opts.length + ' muligheder</button>';
+  h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Luk</button>';
+  modalHtml(h);
+}
+function modalHtml(h){ const b = document.getElementById('mvBody'); if (b) b.innerHTML = h; }
+function mvCommit(yi){
+  if (!mv) return;
+  const o = mvOptions().opts.find(x => x.yi === yi); if (!o) return;
+  const X = draft.days[mv.src].exercises[mv.ei], before = draftMuscles(), td = dayNm(draft.days[mv.tgt]);
+  snap(o.yi < 0 ? 'flyt ' + X.name : 'byt ' + X.name + ' og ' + o.y);
+  draft.days = o.nd;
+  const label = o.yi < 0 ? X.name + ' er flyttet til ' + td : X.name + ' ↔ ' + o.y;
+  mv = null; hmSel = null; closeModal(); syncDirty(); paintList(); showDiff(before); undoToast(label);
+}
+
 // ---------- træk for at flytte (programeditor) ----------
 // Hold fingeren på ⋮⋮ og træk. Øvelser kan flyttes mellem dage; dage kan byttes om.
 let drag = null;
@@ -1679,7 +1815,7 @@ function showNewForm(){
     '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
-function closeModal(){ pk = null; document.getElementById('modal').innerHTML = ''; }
+function closeModal(){ pk = null; mv = null; document.getElementById('modal').innerHTML = ''; }
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
@@ -1874,6 +2010,19 @@ document.addEventListener('click', async ev => {
     case 'exAddP': openPicker({ mode: 'add', di: +el.dataset.d }); break;
     case 'exSwap': openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'musSheet': if (draft) openMusSheet(el.dataset.m); break;
+    case 'hmCell': {
+      if (!draft) break;
+      const m = el.dataset.m, di = +el.dataset.d, d = draft.days[di]; if (!d) break;
+      const row = draftMuscles().find(x => x.name === m), v = (row && row.by[d._id]) || 0;
+      if (hmSel && hmSel.m === m && hmSel.id !== d._id){ const src = hmSelDay(); hmSel = null; paintPmus(); if (src >= 0) openMove(m, src, di); break; }
+      if (hmSel && hmSel.m === m){ hmSel = null; paintPmus(); break; }
+      if (!v){ toast(m + ' trænes ikke på ' + dayNm(d) + '. Vælg først et farvet felt.'); break; }
+      hmSel = { m, id: d._id }; paintPmus(); break;
+    }
+    case 'hmCancel': hmSel = null; paintPmus(); break;
+    case 'mvSrc': mv.ei = +el.dataset.e; mv.all = false; mvPaint(); break;
+    case 'mvAll': mv.all = true; mvPaint(); break;
+    case 'mvGo': mvCommit(+el.dataset.y); break;
     case 'msSwap': closeModal(); openPicker({ mode: 'swap', di: +el.dataset.d, ei: +el.dataset.e }); break;
     case 'msAdd': closeModal(); openPicker({ mode: 'muscle', di: -1, muscle: el.dataset.m }); break;
     case 'pkChip': {
