@@ -448,6 +448,24 @@
   .tgsteps{margin:6px 0 4px;padding-left:20px;font-size:13.5px;line-height:1.45}
   .tgsteps li{margin:2px 0}
   .cseff .hit b{color:#9cc0ff} .cseff .miss{display:block;font-size:11px;color:var(--muted)}
+
+  .phm{padding:0;overflow:visible}
+  .phm .phmhd{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:14px}
+  .phmhd b{display:block;font-size:15px} .phmhd small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .phmhd .chev{width:20px;height:20px;color:var(--muted);flex:none}
+  .phm > .phmtop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 8px}
+  .phm > .hm,.phm > .tglist,.phm > .cap,.phm > .tgdock{margin-left:14px;margin-right:14px}
+  .phm > .cap{padding-bottom:12px}
+  .phm > .tgdock{margin-left:8px;margin-right:8px;margin-bottom:8px}
+  .phm > .tglist:last-child{padding-bottom:14px}
+  .hmtot{height:34px;line-height:1.1;margin-top:6px}
+  .hmtot small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .hmtot.on small{color:#9cc0ff}
+  .hmsum{height:34px;margin-top:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border-top:1px solid var(--line);color:var(--text);font-variant-numeric:tabular-nums}
+  .hmsum.over{color:#ffd28a}
+  .ds.over{color:#ffd28a}
+  .cseff tr.sum td{border-top:1px solid var(--line);padding-top:6px}
+  .cseff td.over b{color:#ffd28a}
 </style>
 </head>
 <body>
@@ -474,6 +492,12 @@ const KEY = (() => {
 const LS_STATE = 'traening.state.v1';
 const LS_BOOT = 'traening.boot.v1';
 const LS_DRAFT = 'traening.draft.v1';
+// Maks sæt pr. session gemmes pr. program her på enheden (serveren kender det ikke endnu). Standard er 14.
+const LS_MAX = 'traening.maxsets.v1', LS_HMOPEN = 'traening.hmopen', MAX_DEFAULT = 14;
+let hmOpen = !!lsGet(LS_HMOPEN);
+const progMax = () => draft && typeof draft.maxSets === 'number' ? draft.maxSets : 0;
+function storedMax(name){ const m = lsGet(LS_MAX) || {}; return typeof m[name] === 'number' ? m[name] : MAX_DEFAULT; }
+function storeMax(name, v){ const m = lsGet(LS_MAX) || {}; m[name] = v; lsSet(LS_MAX, m); }
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 let boot = lsGet(LS_BOOT);
@@ -1168,7 +1192,7 @@ function draftHtml(){
   let h = '<div class="pbar"><button class="btn ghost" data-a="progBack">' + (draftDirty ? 'Kassér' : '‹ Programmer') + '</button><div class="grow"></div></div>';
   h += '<div class="phead" style="margin-bottom:6px"><input data-pf="pname" value="' + esc(d.name) + '" placeholder="Programmets navn" autocomplete="off"></div>';
   h += '<div class="sub" style="margin:0 2px 14px">' + (isActive ? 'Det aktive program – det er det, Træning viser.' : d.oldName ? 'Ikke aktivt.' : 'Nyt program – gem det for at beholde det.') + '</div>';
-  h += '<div class="pmus" id="pmus">' + pmusHtml() + '</div><div class="stickbar" id="stickbar" aria-hidden="true"><div class="stickbar-in" id="stickbarIn">' + mbarHtml() + '</div></div>';
+  h += '<div class="pmus" id="pmus">' + pmusHtml() + '</div><div class="pmus phm" id="phm">' + hmHtml() + '</div><div class="stickbar" id="stickbar" aria-hidden="true"><div class="stickbar-in" id="stickbarIn">' + mbarHtml() + '</div></div>';
   h += '<div id="days">';
   d.days.forEach((day, di) => {
     const open = di === openDay, n = day.exercises.length;
@@ -1176,10 +1200,10 @@ function draftHtml(){
       (open
         ? '<div class="dayhd">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
           '<input class="dn dnin" data-pf="dname" data-d="' + di + '" value="' + esc(day.name) + '" placeholder="Dagens navn" autocomplete="off" aria-label="Dagens navn">' +
-          '<button class="dsbtn" data-a="dayToggle" data-d="' + di + '" aria-label="Luk dagen"><span class="ds" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</button></div>'
+          '<button class="dsbtn" data-a="dayToggle" data-d="' + di + '" aria-label="Luk dagen"><span class="ds' + (progMax() && daySets(day) > progMax() ? ' over' : '') + '" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</button></div>'
         : '<div class="dayhd" data-a="dayToggle" data-d="' + di + '" role="button" tabindex="0">' + '<span class="grip" data-grip="day" aria-label="Træk for at flytte"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>' +
           '<span class="dn">' + (esc(day.name) || '<span style="color:var(--dim)">Uden navn</span>') + '</span>' +
-          '<span class="ds" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</div>');
+          '<span class="ds' + (progMax() && daySets(day) > progMax() ? ' over' : '') + '" id="ds' + di + '">' + n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(day) + ' sæt</span>' + '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' + '</div>');
     if (open){
       h += '<div class="daybody">';
       h += '<div class="pexlist" data-d="' + di + '">';
@@ -1261,7 +1285,8 @@ function mbarHtml(flash){
 }
 // Opdater tabel og bjælke; i bjælken rulles der hen til den første muskel, der ændrede sig
 function paintPmus(flash, cells){
-  const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(flash, cells);
+  const pm = document.getElementById('pmus'); if (pm) pm.innerHTML = pmusHtml(flash);
+  const ph = document.getElementById('phm'); if (ph) ph.innerHTML = hmHtml(cells);
   const mb = document.getElementById('stickbarIn'); if (!mb) return;
   const keep = mb.scrollLeft; mb.innerHTML = mbarHtml(flash); mb.scrollLeft = keep; showStick();
   const t = mb.querySelector('.mchip.flash');
@@ -1279,7 +1304,8 @@ function attachStick(){
   stickObs.observe(pm);
 }
 function openDraft(p, asNew){
-  draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)) };
+  draft = { oldName: asNew ? null : p.name, name: p.name, days: tagIds(deep(p.days)),
+            maxSets: typeof p.maxSets === 'number' ? p.maxSets : storedMax(p.name) };
   draftOrig = deep(draft); undoStack = []; tg = { list: [], sel: null };
   draftBase = draftMuscles(draftOrig.days);
   openDay = asNew ? 0 : -1; syncDirty(); paintList(); window.scrollTo(0, 0);
@@ -1337,6 +1363,7 @@ function draftChanges(){
   d.days.forEach(x => { nd[x._id] = x; x.exercises.forEach(e => { ne[e._id] = { e, day: x }; }); });
   const curName = id => nd[id] ? dayNm(nd[id]) : dayNm(od[id]);
   if ((o.name || '').trim() !== (d.name || '').trim()) out.push('Navn: ' + o.name.trim() + ' → ' + d.name.trim());
+  if ((o.maxSets || 0) !== (d.maxSets || 0)) out.push('Maks sæt pr. session: ' + (o.maxSets || 'ingen') + ' → ' + (d.maxSets || 'ingen'));
   d.days.forEach(x => {
     if (!od[x._id]) out.push('Ny dag: ' + dayNm(x));
     else if (dayNm(od[x._id]) !== dayNm(x)) out.push('Dag omdøbt: ' + dayNm(od[x._id]) + ' → ' + dayNm(x));
@@ -1388,14 +1415,14 @@ function syncDirty(){
 function snap(label, key){
   const last = undoStack[undoStack.length - 1], now = Date.now();
   if (key && last && last.key === key && now - last.t < 2500){ last.t = now; return; }
-  undoStack.push({ days: deep(draft.days), name: draft.name, openDay, label, key: key || '', t: now });
+  undoStack.push({ days: deep(draft.days), name: draft.name, maxSets: draft.maxSets, openDay, label, key: key || '', t: now });
   if (undoStack.length > 60) undoStack.shift();
 }
 function undo(){
   const u = undoStack.pop(); if (!u || !draft) return;
   document.querySelectorAll('.toast.undo').forEach(t => t.remove());
   const before = draftMuscles();
-  draft.days = u.days; draft.name = u.name; openDay = u.openDay;
+  draft.days = u.days; draft.name = u.name; draft.maxSets = u.maxSets; openDay = u.openDay;
   syncDirty(); paintList(); showDiff(before);
   toast('Fortrudt: ' + u.label);
 }
@@ -1526,6 +1553,7 @@ function pkPreviewHtml(name){
     const dp = df ? ' · ' + o.freq + ' → ' + m.freq + ' ' + du(m.freq) + ' <i class="' + (df > 0 ? 'up' : 'dn') + '">' + sign(df) + '</i>' : '';
     return '<div class="pkln"><span>' + esc(m.name) + '</span><span>' + sp + dp + '</span></div>';
   });
+  { const mx = progMax(), s = daySets(pkApply(name)[di]); if (mx && s > mx) h += '<div class="pknote">' + esc(dayNm(draft.days[di])) + ' får ' + s + ' sæt – over din grænse på ' + mx + '.</div>'; }
   h += '<div class="pklbl">' + (pk.mode === 'swap' ? 'Hvis du bytter' : 'Hvis du tilføjer') + '</div>' +
        (lines.length ? lines.join('') : '<div class="pknote" style="margin:0">Ingen ændring i sæt eller dage pr. muskel.</div>');
   h += '<button class="primary" data-a="pkGo">' + esc(pk.mode === 'swap' ? 'Byt til ' + name : 'Tilføj til ' + dayNm(draft.days[di])) + '</button></div>';
@@ -1618,11 +1646,22 @@ function cellVal(rows, m, id){ const r = rows.find(x => x.name === m); return (r
 function tgPrune(){
   const ids = new Set(draft.days.map(d => d._id));
   tg.list = tg.list.filter(x => ids.has(x.id));
-  if (tg.sel && !ids.has(tg.sel.id)) tg.sel = null;
+  if (tg.sel && !tg.sel.max && !ids.has(tg.sel.id)) tg.sel = null;
 }
-function pmusHtml(flash, cells){
-  const rows = draftMuscles(), fc = cells || [], n = draft.days.length;
-  let h = '<div class="mhd">Muskler pr. session</div>';
+// Standardvisningen: sæt og dage pr. muskel for hele ugen
+function pmusHtml(flash){
+  const rows = draftMuscles(), fl = flash || [], hh = Math.ceil(rows.length / 2);
+  const col = list => '<div><div class="mr mh"><span></span><span>Sæt</span><span>Dage</span></div>' + list.map(r =>
+    '<div class="mr' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-a="musSheet" data-m="' + esc(r.name) + '" role="button" tabindex="0"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '</span></div>').join('') + '</div>';
+  return '<div class="mhd">Sæt pr. muskel</div><div class="mtab">' + col(rows.slice(0, hh)) + col(rows.slice(hh)) + '</div>' +
+    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt. Tryk på en muskel for at se, hvor sættene kommer fra.</div>';
+}
+// Fordeling pr. session: lukket som standard, åbnes med et tryk
+function hmHtml(cells){
+  if (!hmOpen) return '<button class="phmhd" data-a="hmToggle"><span><b>Fordeling pr. session</b><small>Se sæt pr. muskel på hver session, sæt ønsker og få forslag til ændringer</small></span>' +
+    '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>';
+  const rows = draftMuscles(), fc = cells || [], n = draft.days.length, mx = progMax();
+  let h = '<div class="phmtop"><div class="mhd" style="margin:0">Fordeling pr. session</div><button class="btn" data-a="hmToggle">Luk</button></div>';
   if (!n) return h + '<div class="cap">Tilføj en dag for at se fordelingen.</div>';
   tgPrune(); tg.list = tg.list.filter(x => Math.abs(cellVal(rows, x.m, x.id) - x.t) > 1e-9);
   h += '<div class="hm" style="grid-template-columns:minmax(78px,1fr) repeat(' + n + ',minmax(28px,48px))">';
@@ -1636,6 +1675,10 @@ function pmusHtml(flash, cells){
            (t !== null ? '<s>' + half(v) + '</s>' + half(t) : v ? half(v) : '') + '</button>';
     });
   });
+  // Nederste række: sæt i alt pr. session og grænsen (tryk på navnet for at ændre grænsen)
+  const msel = tg.sel && tg.sel.max;
+  h += '<button class="hmn hmtot' + (msel ? ' on' : '') + '" data-a="hmMax">Sæt i alt<small>' + (mx ? 'maks ' + mx : 'ingen grænse') + '</small></button>' +
+       draft.days.map(d => { const s = daySets(d); return '<div class="hmsum' + (mx && s > mx ? ' over' : '') + '" aria-label="' + esc(dayNm(d) + ': ' + s + ' sæt i alt') + '">' + s + '</div>'; }).join('');
   h += '</div>';
   if (tg.list.length) h += '<div class="tglist">' + tg.list.map((x, i) => {
     const d = draft.days.find(y => y._id === x.id), c = cellVal(rows, x.m, x.id);
@@ -1645,7 +1688,11 @@ function pmusHtml(flash, cells){
   // Vælger og knapper ligger i en bund, der bliver på skærmen, så de kan nås uanset hvor i gitteret du har trykket
   if (tg.sel || tg.list.length){
     h += '<div class="tgdock">';
-    if (tg.sel){
+    if (tg.sel && tg.sel.max){
+      h += '<div class="tgbar"><div class="tgl"><b>Maks sæt pr. session</b><span>Løs grænse – forslag over den trækkes ned</span></div>' +
+           '<div class="stepper"><button data-a="maxStep" data-v="-1" aria-label="Lavere grænse"' + (!mx ? ' disabled' : '') + '>−</button><b>' + (mx || 'Ingen') + '</b>' +
+           '<button data-a="maxStep" data-v="1" aria-label="Højere grænse"' + (mx >= 40 ? ' disabled' : '') + '>+</button></div></div>';
+    } else if (tg.sel){
       const d = draft.days.find(x => x._id === tg.sel.id), c = cellVal(rows, tg.sel.m, tg.sel.id), ti = tgFind(tg.sel.m, tg.sel.id), t = ti >= 0 ? tg.list[ti].t : c;
       h += '<div class="tgbar"><div class="tgl"><b>' + esc(tg.sel.m) + '</b><span>' + esc(dayNm(d)) + '</span></div>' +
            '<div class="stepper"><button data-a="tgStep" data-v="-1" aria-label="Færre sæt"' + (t <= 0 ? ' disabled' : '') + '>−</button><b>' +
@@ -1657,12 +1704,12 @@ function pmusHtml(flash, cells){
   }
   if (!tg.sel && !tg.list.length) h += '<div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
     'Tryk på et felt og vælg det antal sæt, du vil have. Du kan ændre så mange felter, du vil, og så finder appen én løsning på det hele. Tryk på navnet for at se øvelserne.</div>';
-  else if (tg.sel && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
+  else if (tg.sel && !tg.sel.max && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
   return h;
 }
 // Trin på 1 sæt; står tallet på et halvt, går første tryk til nærmeste hele tal
 function tgStep(v){
-  if (!tg.sel) return;
+  if (!tg.sel || tg.sel.max) return;
   const rows = draftMuscles(), c = cellVal(rows, tg.sel.m, tg.sel.id), i = tgFind(tg.sel.m, tg.sel.id), t = i >= 0 ? tg.list[i].t : c;
   const nt = Math.max(0, Math.min(20, t % 1 ? (v < 0 ? Math.floor(t) : Math.ceil(t)) : t + v));
   if (nt === c){ if (i >= 0) tg.list.splice(i, 1); }
@@ -1689,9 +1736,11 @@ function solveTargets(){
   const adj = g => { if (nd < 2) return 0; let s = 0; for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) s += Math.min(g[m * nd + d], g[m * nd + (d + 1) % nd]); return nd === 2 ? s / 2 : s; };
   const spread = cnt => Math.max(...cnt) - Math.min(...cnt);
   const t0 = tot(g0), f0 = freq(g0), a0 = adj(g0), cnt0 = days0.map(d => d.exercises.length), sp0 = spread(cnt0);
+  // Løs grænse for sæt pr. session: hvert sæt over grænsen koster 6
+  const MX = progMax(), sum0 = days0.map(d => daySets(d)), over = sum => MX ? sum.reduce((a, s) => a + Math.max(0, s - MX), 0) : 0;
   const implT = Float64Array.from(t0), implF = Int8Array.from(f0);
   T.forEach(x => { const c = g0[x.m * nd + x.d]; implT[x.m] += x.t - c; if (c > 1e-9 && x.t <= 1e-9) implF[x.m]--; if (c <= 1e-9 && x.t > 1e-9) implF[x.m]++; });
-  const score = (g, cnt, steps) => {
+  const score = (g, cnt, steps, sum) => {
     let s = 0, err = 0;
     T.forEach(x => { err += Math.abs(g[x.m * nd + x.d] - x.t); });
     s += 30 * err;
@@ -1701,7 +1750,7 @@ function solveTargets(){
       s += Math.abs(tt[m] - implT[m]) * (tmus.has(m) ? 1.5 : 2);
       if (ff[m] < implF[m]) s += 8 * (implF[m] - ff[m]); else if (ff[m] > implF[m]) s += 1 * (ff[m] - implF[m]);
     }
-    s += adj(g) - a0 + 2 * Math.max(0, spread(cnt) - sp0) + 1.5 * steps;
+    s += adj(g) - a0 + 2 * Math.max(0, spread(cnt) - sp0) + 1.5 * steps + 6 * over(sum);
     return { s, err };
   };
   const rel = name => (W[name] || []).some(([m]) => tmus.has(m));
@@ -1712,6 +1761,8 @@ function solveTargets(){
     const out = [], D = st.days;
     D.forEach((d, di) => d.exercises.forEach((e, ei) => {
       const s = +e.sets || 0, r = rel(e.name);
+      // Er sessionen over grænsen, må alle dens øvelser få et sæt mindre
+      if (!r && MX && st.sum[di] > MX && s > 1) out.push({ k: 'sets', di, ei, to: s - 1, trim: true });
       if (r){
         if (s < 20) out.push({ k: 'sets', di, ei, to: s + 1 });
         if (s > 1) out.push({ k: 'sets', di, ei, to: s - 1 });
@@ -1730,12 +1781,12 @@ function solveTargets(){
     return out;
   };
   const effect = (st, a) => {
-    const g = Float64Array.from(st.g), cnt = st.cnt.slice(), D = st.days, e = D[a.di].exercises[a.ei], s = +e.sets || 0;
-    if (a.k === 'sets') add(g, e.name, a.di, a.to - s, 1);
-    else if (a.k === 'rm'){ add(g, e.name, a.di, s, -1); cnt[a.di]--; }
-    else if (a.k === 'move'){ add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); cnt[a.di]--; cnt[a.ki]++; }
-    else { const y = D[a.ki].exercises[a.yi], sy = +y.sets || 0; add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); add(g, y.name, a.ki, sy, -1); add(g, y.name, a.di, sy, 1); }
-    return { g, cnt };
+    const g = Float64Array.from(st.g), cnt = st.cnt.slice(), sum = st.sum.slice(), D = st.days, e = D[a.di].exercises[a.ei], s = +e.sets || 0;
+    if (a.k === 'sets'){ add(g, e.name, a.di, a.to - s, 1); sum[a.di] += a.to - s; }
+    else if (a.k === 'rm'){ add(g, e.name, a.di, s, -1); cnt[a.di]--; sum[a.di] -= s; }
+    else if (a.k === 'move'){ add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); cnt[a.di]--; cnt[a.ki]++; sum[a.di] -= s; sum[a.ki] += s; }
+    else { const y = D[a.ki].exercises[a.yi], sy = +y.sets || 0; add(g, e.name, a.di, s, -1); add(g, e.name, a.ki, s, 1); add(g, y.name, a.ki, sy, -1); add(g, y.name, a.di, sy, 1); sum[a.di] += sy - s; sum[a.ki] += s - sy; }
+    return { g, cnt, sum };
   };
   const dn = i => dayNm(days0[i]);
   const apply = (st, a) => {
@@ -1745,31 +1796,41 @@ function solveTargets(){
     else if (a.k === 'rm'){ D[a.di].exercises.splice(a.ei, 1); txt = 'Fjern ' + e.name + ' fra ' + dn(a.di); }
     else if (a.k === 'move'){ D[a.di].exercises.splice(a.ei, 1); D[a.ki].exercises.push(e); txt = 'Flyt ' + e.name + ' fra ' + dn(a.di) + ' til ' + dn(a.ki); }
     else { const y = D[a.ki].exercises[a.yi]; D[a.di].exercises[a.ei] = y; D[a.ki].exercises[a.yi] = e; txt = 'Byt ' + e.name + ' (' + dn(a.di) + ') med ' + y.name + ' (' + dn(a.ki) + ')'; }
-    return { D, txt };
+    return { D, txt, trim: !!a.trim };
   };
   const key = (g, cnt) => Array.from(g, v => Math.round(v * 2)).join(',') + '|' + cnt.join(',');
-  const start = { days: days0.map(d => ({ ...d, exercises: d.exercises.slice() })), g: g0, cnt: cnt0, acts: [] };
-  const seen = new Map([[key(g0, cnt0), 0]]), found = [];
+  const start = { days: days0.map(d => ({ ...d, exercises: d.exercises.slice() })), g: g0, cnt: cnt0, sum: sum0, acts: [] };
+  const seen = new Map([[key(g0, cnt0) + '|' + sum0.join(','), 0]]), found = [];
   let beam = [start];
   for (let depth = 1; depth <= 4 && beam.length; depth++){
     const cand = [];
     beam.forEach(st => moves(st).forEach(a => {
-      const { g, cnt } = effect(st, a), k = key(g, cnt);
+      const { g, cnt, sum } = effect(st, a), k = key(g, cnt) + '|' + sum.join(',');
       if (seen.has(k) && seen.get(k) <= depth) return;
       seen.set(k, depth);
-      const sc = score(g, cnt, depth);
-      cand.push({ st, a, g, cnt, sc, k });
+      const sc = score(g, cnt, depth, sum);
+      cand.push({ st, a, g, cnt, sum, sc, k });
     }));
     cand.sort((x, y) => x.sc.s - y.sc.s);
-    beam = cand.slice(0, 24).map(c => { const r = apply(c.st, c.a); return { days: r.D, g: c.g, cnt: c.cnt, acts: c.st.acts.concat(r.txt), sc: c.sc, k: c.k }; });
+    beam = cand.slice(0, 24).map(c => { const r = apply(c.st, c.a); return { days: r.D, g: c.g, cnt: c.cnt, sum: c.sum, acts: c.st.acts.concat(r.txt), trims: (c.st.trims || []).concat(r.trim), sc: c.sc, k: c.k }; });
     found.push(...beam);
   }
   const best = new Map();
   found.forEach(x => { const b = best.get(x.k); if (!b || x.sc.s < b.sc.s) best.set(x.k, x); });
-  const base = score(g0, cnt0, 0);
-  // Et forslag, der bare er et bedre forslag plus ekstra skridt, vises ikke – kun reelt forskellige løsninger
+  const base = score(g0, cnt0, 0, sum0);
+  // Vis reelt forskellige løsninger: den bedste for hver kombination af flyt/byt (sæt trimmet for grænsen tæller ikke med),
+  // og hvis den bedste trimmer sæt for at holde grænsen, også samme løsning uden trim – grænsen er løs.
   const sorted = [...best.values()].filter(x => x.sc.s < base.s - 1e-9).sort((x, y) => x.sc.s - y.sc.s), keep = [];
-  sorted.forEach(x => { if (keep.length < 3 && !keep.some(k => k.acts.every(a => x.acts.includes(a)))) keep.push(x); });
+  const core = x => x.acts.filter((a, i) => !(x.trims || [])[i]).slice().sort().join('|');
+  const groups = new Set();
+  sorted.forEach(x => {
+    if (keep.length >= 3) return;
+    const c = core(x);
+    if (keep.some(k => k.acts.every(a => x.acts.includes(a)))) return; // bare en kendt løsning plus ekstra skridt
+    if (!groups.has(c)){ groups.add(c); keep.push(x);
+      if ((x.trims || []).some(Boolean)){ const plain = sorted.find(y => y !== x && core(y) === c && !(y.trims || []).some(Boolean)); if (plain && keep.length < 3) keep.push(plain); }
+    }
+  });
   return keep.map(x => ({ days: x.days, acts: x.acts, err: x.sc.err, hits: T.filter(t => Math.abs(x.g[t.m * nd + t.d] - t.t) < 1e-9).length, total: T.length }));
 }
 function tgEffHtml(sol){
@@ -1789,6 +1850,10 @@ function tgEffHtml(sol){
       cols.map(i => { const ti = tgFind(a.name, days[i]._id); return '<td>' + cell(b.by[days[i]._id] || 0, a.by[days[i]._id] || 0, ti >= 0 ? tg.list[ti].t : null) + '</td>'; }).join('') +
       (wk ? '<td>' + cell(b.sets, a.sets, null) + '</td>' : '') + '</tr>';
   });
+  // Sæt i alt på de sessioner, der ændrer sig, med markering hvis grænsen overskrides
+  const mx = progMax(), sb = days.map(d => daySets(d)), sa = sol.days.map(d => daySets(d));
+  if (cols.some(i => sb[i] !== sa[i])) h += '<tr class="sum"><td>Sæt i alt</td>' + cols.map(i => '<td' + (mx && sa[i] > mx ? ' class="over"' : '') + '>' +
+    (sb[i] === sa[i] ? '<span class="eq">' + sa[i] + '</span>' : '<b>' + sb[i] + ' → ' + sa[i] + '</b>') + (mx && sa[i] > mx ? '<span class="miss">over ' + mx + '</span>' : '') + '</td>').join('') + (wk ? '<td></td>' : '') + '</tr>';
   return h + '</table>';
 }
 let tgSols = [];
@@ -2093,7 +2158,7 @@ document.addEventListener('click', async ev => {
     case 'newProg':
       openDraft({ name: uniqueName('Nyt program'), days: [{ name: 'Dag 1', exercises: [] }] }, true); break;
     case 'editProg': openDraft(progs[+el.dataset.i], false); break;
-    case 'copyProg': openDraft({ name: uniqueName(draft.name + ' (kopi)'), days: draft.days }, true); toast('Kopi lavet – husk at gemme'); break;
+    case 'copyProg': openDraft({ name: uniqueName(draft.name + ' (kopi)'), days: draft.days, maxSets: draft.maxSets }, true); toast('Kopi lavet – husk at gemme'); break;
     case 'progBack':
       if (draftDirty && !el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at kassere'; break; }
       draft = null; draftOrig = null; undoStack = []; draftDirty = false; persistDraft(); paintList(); window.scrollTo(0, 0); break;
@@ -2112,7 +2177,7 @@ document.addEventListener('click', async ev => {
       document.getElementById('sv' + di + '_' + ei).textContent = ex.sets;
       const row = el.parentNode; row.querySelector('[data-a="setDec"]').disabled = ex.sets <= 1; row.querySelector('[data-a="setInc"]').disabled = ex.sets >= 20;
       const ds = document.getElementById('ds' + di), n = draft.days[di].exercises.length;
-      if (ds) ds.textContent = n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(draft.days[di]) + ' sæt';
+      if (ds){ ds.textContent = n + (n === 1 ? ' øvelse' : ' øvelser') + ' · ' + daySets(draft.days[di]) + ' sæt'; ds.classList.toggle('over', !!progMax() && daySets(draft.days[di]) > progMax()); }
       syncDirty(); showDiff(before);
       break;
     }
@@ -2142,6 +2207,13 @@ document.addEventListener('click', async ev => {
       const m = el.dataset.m; tg.sel = tg.sel && tg.sel.m === m && tg.sel.id === d._id ? null : { m, id: d._id }; paintPmus(); break;
     }
     case 'tgStep': tgStep(+el.dataset.v); break;
+    case 'hmToggle': hmOpen = !hmOpen; lsSet(LS_HMOPEN, hmOpen); if (!hmOpen) tg.sel = null; paintPmus(); break;
+    case 'hmMax': tg.sel = tg.sel && tg.sel.max ? null : { max: true }; paintPmus(); break;
+    case 'maxStep': {
+      if (!draft) break; snap('maks sæt pr. session', 'max');
+      const v = progMax(), nv = Math.max(0, Math.min(40, v ? v + +el.dataset.v : (+el.dataset.v > 0 ? MAX_DEFAULT : 0)));
+      draft.maxSets = nv; syncDirty(); paintList(); break;
+    }
     case 'tgPick': { const x = tg.list[+el.dataset.i]; if (x){ tg.sel = { m: x.m, id: x.id }; paintPmus(); } break; }
     case 'tgRm': { const x = tg.list.splice(+el.dataset.i, 1)[0]; if (x && tg.sel && tg.sel.m === x.m && tg.sel.id === x.id) tg.sel = null; paintPmus(); break; }
     case 'tgClear': tg = { list: [], sel: null }; paintPmus(); break;
@@ -2186,16 +2258,17 @@ document.addEventListener('click', async ev => {
     case 'discardM': {
       if (!el.dataset.sure){ el.dataset.sure = '1'; el.textContent = 'Tryk igen for at kassere alle ændringer'; break; }
       const before = draftMuscles();
-      snap('kassér alle ændringer'); draft.days = deep(draftOrig.days); draft.name = draftOrig.name;
+      snap('kassér alle ændringer'); draft.days = deep(draftOrig.days); draft.name = draftOrig.name; draft.maxSets = draftOrig.maxSets;
       closeModal(); syncDirty(); paintList(); showDiff(before); undoToast('Alle ændringer er kasseret'); break;
     }
     case 'saveProg': {
       const err = draftError(); if (err){ toast(err); break; }
-      const payload = { oldName: draft.oldName, name: draft.name.trim(),
+      const payload = { oldName: draft.oldName, name: draft.name.trim(), maxSets: draft.maxSets || 0,
         days: draft.days.map(d => ({ name: d.name.trim(), exercises: d.exercises.map(e => ({ name: e.name, sets: e.sets, repMin: e.repMin, repMax: e.repMax })) })) };
       await busy(el, 'Gemmer…', async () => {
         const r = await call('saveProgram', payload);
         progs = r.programs; progActive = r.active;
+        storeMax(payload.name, payload.maxSets);
         const p = progs.find(x => x.name === payload.name);
         const keepOpen = openDay; draft = null; draftDirty = false; persistDraft(); if (p){ openDraft(p, false); openDay = keepOpen; paintList(); } else paintList();
         toast('Programmet er gemt'); if (r.active === payload.name) loadBoot();
