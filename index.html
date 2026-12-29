@@ -1246,12 +1246,14 @@ function draftHtml(){
     h += '</div>';
   });
   h += '</div><button class="add" data-a="dayAdd">+ Tilføj dag</button>';
+  h += '<div style="margin-top:22px"><button class="secondary" data-a="copyText">Kopiér programmet som tekst</button>' +
+    '<div style="margin:-2px 4px 14px;font-size:12.5px;line-height:1.4;color:var(--muted)">Sæt og dage pr. muskel, sæt pr. session og alle øvelser – klar til at sætte ind i en besked eller en note.</div>';
   if (d.oldName){
-    h += '<div style="margin-top:22px">' +
-      (isActive ? '' : '<button class="primary" data-a="activateProg">Brug dette program</button>') +
+    h += (isActive ? '' : '<button class="primary" data-a="activateProg">Brug dette program</button>') +
       '<button class="secondary" data-a="copyProg">Lav en kopi</button>' +
-      (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>') + '</div>';
+      (isActive ? '' : '<button class="danger" data-a="delProg">Slet program</button>');
   }
+  h += '</div>';
   h += '<div class="ebar"><div class="ebar-in"><button class="btn ghost undob" data-a="undo" aria-label="Fortryd seneste ændring"' + (undoStack.length ? '' : ' disabled') + '>' +
        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>' +
        '<div class="st" id="ebarSt" data-a="changes" role="button" tabindex="0">' + ebarStatus() + '</div>' +
@@ -2117,6 +2119,43 @@ function useSolution(k){
   undoToast(s.acts.length === 1 ? s.acts[0] : s.acts.length + ' ændringer er lavet');
 }
 
+
+// ---------- kopiér programmet som tekst ----------
+// Markdown-tabeller, så det ser pænt ud, når det sættes ind i en chat eller note. Tal med komma (1,5 = halvt sæt fra sekundære muskler).
+function programText(){
+  const rows = draftMuscles(), days = draft.days, L = [];
+  L.push('Program: ' + ((draft.name || '').trim() || 'Uden navn') + (draftDirty ? ' (ikke gemt)' : ''));
+  L.push('');
+  L.push('Sæt pr. muskel pr. uge (sekundære muskler tæller ½ sæt)');
+  L.push('| Muskel | Sæt | Dage |'); L.push('|---|---:|---:|');
+  rows.forEach(r => L.push('| ' + r.name + ' | ' + fmtN(r.sets) + ' | ' + r.freq + ' |'));
+  L.push('');
+  L.push('Sæt pr. muskel pr. session');
+  L.push('| Muskel | ' + days.map(dayNm).join(' | ') + ' |'); L.push('|---|' + days.map(() => '---:').join('|') + '|');
+  rows.forEach(r => L.push('| ' + r.name + ' | ' + days.map(d => fmtN(r.by[d._id] || 0)).join(' | ') + ' |'));
+  L.push('| Sæt i alt | ' + days.map(d => daySets(d)).join(' | ') + ' |');
+  if (days.some(dayMax)) L.push('| Maks | ' + days.map(d => dayMax(d) || '–').join(' | ') + ' |');
+  L.push('');
+  L.push('Øvelser');
+  days.forEach(d => {
+    L.push('');
+    L.push(dayNm(d) + ' (' + d.exercises.length + (d.exercises.length === 1 ? ' øvelse, ' : ' øvelser, ') + daySets(d) + ' sæt)');
+    if (!d.exercises.length) L.push('- ingen øvelser');
+    d.exercises.forEach(e => {
+      const m = exMus(exInfo(e.name));
+      L.push('- ' + e.name + ': ' + e.sets + ' sæt' + (m.length ? ' (' + m[0] + (m.length > 1 ? '; sekundær: ' + m.slice(1).join(', ') : '') + ')' : ''));
+    });
+  });
+  return L.join('\n');
+}
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch(e){}
+  try {
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch(e){ return false; }
+}
+
 // ---------- træk for at flytte (programeditor) ----------
 // Hold fingeren på ⋮⋮ og træk. Øvelser kan flyttes mellem dage; dage kan byttes om.
 let drag = null;
@@ -2489,6 +2528,7 @@ document.addEventListener('click', async ev => {
       });
       break;
     }
+    case 'copyText': { if (!draft) break; const ok = await copyText(programText()); toast(ok ? 'Programmet er kopieret' : 'Kunne ikke kopiere – prøv igen'); break; }
     case 'undo': undo(); break;
     case 'undoM': closeModal(); undo(); break;
     case 'changes': if (draft) openChanges(); break;
