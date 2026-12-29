@@ -486,6 +486,10 @@
 
   .tgprog{margin:6px 0 4px;display:flex;flex-direction:column;gap:6px}
   .tgprog div{font-size:13.5px;line-height:1.35} .tgprog b{font-weight:650} .tgprog span{display:block;color:var(--muted);font-size:12.5px}
+
+  .mwrow{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px;margin-bottom:8px}
+  .mwrow select{margin:0} .mwrow select:disabled{opacity:.45}
+  .mwcap{font-size:12.5px;color:var(--muted);line-height:1.4;margin:2px 2px 12px}
 </style>
 </head>
 <body>
@@ -1041,7 +1045,7 @@ function exListHtml(){
   if (!items.length) return '<div class="msg">Ingen øvelser</div>';
   return '<div class="rows">' + items.map(e =>
     '<button data-a="editEx" data-n="' + esc(e.name) + '"><span class="t">' + esc(e.name) + '</span><span class="s">' +
-    esc([e.muscle, e.m2, e.m3].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</div>';
+    musTxt(e) + '</span></button>').join('') + '</div>';
 }
 function logListHtml(){
   if (!sess) return '<div class="msg">Henter…</div>';
@@ -1125,10 +1129,7 @@ function openAddSet(i){
 }
 function openNewEx(){
   modal('<h3>Ny øvelse</h3><div class="sub">Navnet skal være præcis det, du vil bruge i loggen.</div>' +
-    '<label>Navn</label><input id="eName" value="' + esc(exQ.trim()) + '" autocomplete="off">' +
-    '<label>Primær muskel (tæller 1)</label>' + muscleSelect('eM1', '', false) +
-    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM2', '', true) +
-    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM3', '', true) +
+    '<label>Navn</label><input id="eName" value="' + esc(exQ.trim()) + '" autocomplete="off">' + musRowsHtml('e', null) +
     '<button class="primary" data-a="saveNewEx">Opret øvelse</button>' +
     '<button class="secondary" data-a="closeModal">Luk</button>');
 }
@@ -1166,6 +1167,30 @@ function paintList(){
   if (el && st.tab === 'data') el.innerHTML = dataView === 'ex' ? exListHtml() : dataView === 'log' ? logListHtml() : progListHtml();
   if (draft && dataView === 'prog') attachStick();
 }
+// Tre rækker med muskel og vægt. p er id-præfiks; e er øvelsen (eller tom for en ny), first er forvalgt første muskel.
+// Serveren sender vægte (w1–w3), når den er opdateret; før det kan de ikke gemmes
+const wSrv = () => boot.exercises.some(e => e.w1 !== undefined);
+const W_OPTS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1];
+function musRowsHtml(p, e, first, note){
+  const ws = exW(e), row = i => {
+    const m = ws[i] ? ws[i][0] : (i === 0 ? first || '' : ''), w = ws[i] ? ws[i][1] : (i === 0 ? 1 : 0.5);
+    return '<div class="mwrow"><select id="' + p + 'M' + (i + 1) + '"><option value="">' + (i === 0 ? 'Vælg muskel…' : 'Ingen') + '</option>' +
+      boot.muscles.map(x => '<option' + (x === m ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
+      '<select id="' + p + 'W' + (i + 1) + '"' + (wSrv() ? '' : ' disabled') + ' aria-label="Vægt for muskel ' + (i + 1) + '">' + (W_OPTS.some(x => Math.abs(x - w) < 1e-9) ? W_OPTS : W_OPTS.concat([w]).sort((a, b) => b - a)).map(x => '<option value="' + x + '"' + (Math.abs(x - w) < 1e-9 ? ' selected' : '') + '>' + fmtW(x) + '</option>').join('') + '</select></div>';
+  };
+  if (!wSrv()) return '<label>Muskler og vægt</label>' + row(0) + row(1) + row(2) + '<div class="mwcap">Vægtene kan rettes, når serveren er opdateret. Indtil da tæller første muskel 1 og de andre 0,5.</div>';
+  return '<label>Muskler og vægt</label>' + row(0) + row(1) + row(2) +
+    '<div class="mwcap">Vægten er, hvor meget et sæt af øvelsen tæller for musklen: 1 = et helt sæt, 0,5 = et halvt. Musklen med højest vægt bliver den primære.' + (note ? ' ' + note : '') + '</div>';
+}
+// Læser rækkerne: tomme fjernes, sorteres efter vægt (højest først). Giver { m1, m2, m3, w1, w2, w3 } eller { err }.
+function readMusRows(p){
+  const list = [1, 2, 3].map(i => ({ m: document.getElementById(p + 'M' + i).value, w: +document.getElementById(p + 'W' + i).value })).filter(x => x.m);
+  if (!list.length) return { err: 'Vælg mindst én muskel' };
+  if (new Set(list.map(x => x.m)).size !== list.length) return { err: 'Den samme muskel står flere gange' };
+  list.sort((a, b) => b.w - a.w);
+  const o = {}; [0, 1, 2].forEach(i => { o['m' + (i + 1)] = list[i] ? list[i].m : ''; o['w' + (i + 1)] = list[i] ? list[i].w : ''; });
+  return o;
+}
 function muscleSelect(id, val, allowEmpty){
   return '<select id="' + id + '">' + (allowEmpty ? '<option value="">—</option>' : '') +
     boot.muscles.map(m => '<option' + (m === val ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select>';
@@ -1175,10 +1200,7 @@ function openEditEx(name){
   document.getElementById('modal').innerHTML =
     '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin form2">' +
     '<h3>Ret øvelse</h3><div class="sub">Skifter du navnet, ændres det også i Program og i hele loggen.</div>' +
-    '<label>Navn</label><input id="eName" value="' + esc(e.name) + '" autocomplete="off">' +
-    '<label>Primær muskel (tæller 1)</label>' + muscleSelect('eM1', e.muscle, false) +
-    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM2', e.m2 || '', true) +
-    '<label>Sekundær (tæller ½)</label>' + muscleSelect('eM3', e.m3 || '', true) +
+    '<label>Navn</label><input id="eName" value="' + esc(e.name) + '" autocomplete="off">' + musRowsHtml('e', e, '', 'Ændringen gælder overalt – også for sæt, du allerede har logget.') +
     '<button class="primary" data-a="saveExEdit" data-n="' + esc(e.name) + '">Gem</button>' +
     '<button class="secondary" data-a="closeModal">Luk</button></div></div></div>';
 }
@@ -1278,20 +1300,24 @@ function showDiff(before){
   clearTimeout(diffTimer);
   diffTimer = setTimeout(() => { const s = document.getElementById('ebarSt'); if (s && draft) s.innerHTML = ebarStatus(); if (draft) paintPmus(); }, 3500);
 }
+// Med vægte kan en muskel sjældent ramme et ønske præcist (fx 2,8 i stedet for 3); inden for ±0,25 tæller som ramt.
+const NEAR = 0.25;
+const r2 = v => Math.round(v * 100) / 100;
 function draftMuscles(list){
-  const mm = {}; boot.exercises.forEach(e => { mm[e.name] = [e.muscle, e.m2, e.m3]; });
+  const mm = {}; boot.exercises.forEach(e => { mm[e.name] = exW(e); });
   const sets = {}, days = {}, by = {};
   (list || draft.days).forEach((d, di) => d.exercises.forEach(e => {
-    (mm[e.name] || []).forEach((m, i) => {
+    (mm[e.name] || []).forEach(([m, w]) => {
       if (!m) return;
-      const v = (+e.sets || 0) * (i ? 0.5 : 1), k = d._id || String(di);
+      const v = (+e.sets || 0) * w, k = d._id || String(di);
       sets[m] = (sets[m] || 0) + v;
       (days[m] = days[m] || {})[di] = 1;
       (by[m] = by[m] || {})[k] = (by[m][k] || 0) + v;
     });
   }));
   // by: sæt pr. session (nøgle = dagens _id), bruges af farvegitteret
-  return boot.muscles.map(m => ({ name: m, sets: sets[m] || 0, freq: Object.keys(days[m] || {}).length, by: by[m] || {} }));
+  Object.values(by).forEach(o => Object.keys(o).forEach(k => { o[k] = r2(o[k]); }));
+  return boot.muscles.map(m => ({ name: m, sets: r2(sets[m] || 0), freq: Object.keys(days[m] || {}).length, by: by[m] || {} }));
 }
 // Kun muskler, der er ændret siden programmet blev åbnet (eller sidst gemt)
 function changedMuscles(){
@@ -1476,6 +1502,14 @@ function openChanges(){
 // ---------- øvelsesvælger (byt, tilføj, tilføj til en muskel) ----------
 const exInfo = n => boot.exercises.find(e => e.name === n);
 const exMus = e => e ? [e.muscle, e.m2, e.m3].filter(Boolean) : [];
+// Hvor meget et sæt af øvelsen tæller for hver muskel: [[muskel, vægt], ...]. Vægtene kommer fra Exercise List (kolonne E–G);
+// mangler de, bruges 1 for første muskel og 0,5 for de andre.
+const exW = e => !e ? [] : [[e.muscle, e.w1, 1], [e.m2, e.w2, 0.5], [e.m3, e.w3, 0.5]].filter(x => x[0])
+  .map(([m, w, d]) => [m, typeof w === 'number' && w > 0 && w <= 1 ? w : d]);
+const wOf = (e, m) => { const p = exW(e).find(x => x[0] === m); return p ? p[1] : 0; };
+const fmtW = w => String(Math.round(w * 10) / 10).replace('.', ',');
+// Musklerne som tekst, med vægt når den er under 1, fx "Back · Biceps 0,5 · Rear Delts 0,5"
+const musTxt = (e, mark) => exW(e).map(([m, w]) => (m === mark ? '<b>' + esc(m) + '</b>' : esc(m)) + (w < 1 ? ' ' + fmtW(w) : '')).join(' · ');
 const lastDate = n => (boot.stats[n] && boot.stats[n].last.date) || '';
 function bestSet(sets){ return sets.reduce((a, s) => e1rm(s[0], s[1]) > e1rm(a[0], a[1]) ? s : a); }
 // Kort navn på dage, fx "FULLBODY 2 og 4" når alle dage hedder "FULLBODY n"
@@ -1587,7 +1621,7 @@ function pkPreviewHtml(name){
 function pkRowHtml(e, M){
   const ds = inDays(e.name), d = lastDate(e.name), sel = pk.sel === e.name;
   const di = pkTargetDay(), dis = pk.mode !== 'muscle' && pkBlocked(e.name, di);
-  const mus = exMus(e).map(m => m === M ? '<b>' + esc(m) + '</b>' : esc(m)).join(' · ');
+  const mus = musTxt(e, M);
   const inTxt = ds.length ? (pk.mode !== 'muscle' && ds.includes(di) ? 'Allerede på dagen' : 'Med i ' + daysTxt(ds)) : '';
   return '<div class="pkr' + (sel ? ' sel' : '') + (dis ? ' dis' : '') + '" data-n="' + esc(e.name) + '">' +
     '<button class="pkb"' + (dis ? '' : ' data-a="pkSel" data-n="' + esc(e.name) + '"') + ' aria-expanded="' + sel + '">' +
@@ -1600,8 +1634,7 @@ function pkFormHtml(){
   const def = boot.muscles.includes(pk.chip) ? pk.chip : oi ? oi.muscle : '';
   const sel = (id, v, first) => '<select id="' + id + '"><option value="">' + first + '</option>' + boot.muscles.map(m => '<option' + (m === v ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select>';
   return '<div class="pkform form2"><label style="margin-top:14px">Navn</label><input id="pkName" value="' + esc(pk.q.trim()) + '" autocomplete="off">' +
-    '<label>Primær muskel (tæller 1)</label>' + sel('pkM1', def, 'Vælg…') +
-    '<label>Sekundær (tæller ½)</label>' + sel('pkM2', '', 'Ingen') + '<label>Sekundær (tæller ½)</label>' + sel('pkM3', '', 'Ingen') +
+    musRowsHtml('pk', null, def) +
     '<button class="primary" data-a="pkCreate">Opret øvelse</button><button class="secondary" data-a="pkFormBack">Tilbage</button></div>';
 }
 function pkPaint(){
@@ -1648,25 +1681,26 @@ function openMusSheet(M){
   let h = '<h3>' + esc(M) + '</h3><div class="sub">' + fmtN(tot.sets) + ' sæt · ' + tot.freq + (tot.freq === 1 ? ' dag' : ' dage') + ' om ugen i programmet</div>';
   draft.days.forEach((d, di) => {
     const items = [];
-    d.exercises.forEach((e, ei) => { const k = exMus(exInfo(e.name)).indexOf(M); if (k >= 0) items.push({ e, ei, half: k > 0 }); });
-    const sum = items.reduce((a, x) => a + (+x.e.sets || 0) * (x.half ? 0.5 : 1), 0);
+    d.exercises.forEach((e, ei) => { const w = wOf(exInfo(e.name), M); if (w) items.push({ e, ei, w }); });
+    const sum = items.reduce((a, x) => a + (+x.e.sets || 0) * x.w, 0);
     h += '<div class="msday"><div class="msh"><span>' + esc(dayNm(d)) + '</span><b>' + (sum ? fmtN(sum) + ' sæt' : '–') + '</b></div>' +
       (items.length ? items.map(x => '<button class="msex" data-a="msSwap" data-d="' + di + '" data-e="' + x.ei + '"><span>' + esc(x.e.name) + '</span><span>' +
-        x.e.sets + ' sæt' + (x.half ? ' × ½' : '') + '</span></button>').join('') : '<div class="msnone">Trænes ikke denne dag</div>') + '</div>';
+        x.e.sets + ' sæt' + (x.w < 1 ? ' × ' + fmtW(x.w) : '') + '</span></button>').join('') : '<div class="msnone">Trænes ikke denne dag</div>') + '</div>';
   });
-  h += '<div class="cap">Tryk på en øvelse for at bytte den. Sekundære muskler tæller et halvt sæt.</div>' +
+  h += '<div class="cap">Tryk på en øvelse for at bytte den. Et sæt tæller med musklens vægt i øvelsen, fx × 0,5 = et halvt sæt.</div>' +
        '<button class="primary" data-a="msAdd" data-m="' + esc(M) + '">Tilføj øvelse til ' + esc(M) + '</button>' +
        '<button class="secondary" data-a="closeModal">Luk</button>';
   modal(h);
 }
 
 // ---------- muskler pr. session: farvegitter med tal, ønsker og samlet løsning ----------
-// Tallet er sæt for musklen på sessionen (sekundære muskler tæller ½); jo lysere felt, jo flere sæt.
+// Tallet er sæt for musklen på sessionen (sæt × musklens vægt i øvelsen); jo lysere felt, jo flere sæt.
 // Du kan sætte et ønsket antal sæt i så mange felter, du vil (tg.list), og bagefter få appen til at finde
 // de ændringer i programmet, der tilsammen rammer ønskerne bedst. Et felt kan også låses: så skal det have
 // præcis det tal i løsningen. Det gælder både muskelfelter ({m, id, t, lock}) og sæt i alt pr. session ({tot, id, t, lock}).
 const hmLevel = v => !v ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : v < 4 ? 3 : 4;
-const half = v => { const w = Math.floor(v + 1e-9), r = v - w > 0.25; return w ? w + (r ? '½' : '') : (r ? '½' : '0'); };
+// Sæt for en muskel med én decimal (vægtene giver fx 2,8)
+const half = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const tgFind = (m, id) => tg.list.findIndex(x => !x.tot && x.m === m && x.id === id);
 const tgFindTot = id => tg.list.findIndex(x => x.tot && x.id === id);
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>';
@@ -1678,7 +1712,7 @@ function projTotal(d, rows){
   const ti = tgFindTot(d._id); if (ti >= 0) return { v: tg.list[ti].t, est: false };
   let p = daySets(d), any = false;
   tg.list.forEach(x => { if (!x.tot && x.id === d._id){ const c = cellVal(rows, x.m, x.id); if (Math.abs(x.t - c) > 1e-9){ p += x.t - c; any = true; } } });
-  return { v: Math.max(0, p), est: any };
+  return { v: Math.max(0, Math.round(p)), est: any };
 }
 function cellVal(rows, m, id){ const r = rows.find(x => x.name === m); return (r && r.by[id]) || 0; }
 function tgPrune(){
@@ -1692,7 +1726,7 @@ function pmusHtml(flash){
   const col = list => '<div><div class="mr mh"><span></span><span>Sæt</span><span>Dage</span></div>' + list.map(r =>
     '<div class="mr' + (r.sets ? '' : ' zero') + (fl.includes(r.name) ? ' flash' : '') + '" data-a="musSheet" data-m="' + esc(r.name) + '" role="button" tabindex="0"><span>' + esc(r.name) + '</span><b>' + fmtN(r.sets) + '</b><span>' + r.freq + '</span></div>').join('') + '</div>';
   return '<div class="mhd">Sæt pr. muskel</div><div class="mtab">' + col(rows.slice(0, hh)) + col(rows.slice(hh)) + '</div>' +
-    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Sekundære muskler tæller et halvt sæt. Tryk på en muskel for at se, hvor sættene kommer fra.</div>';
+    '<div class="cap">Dage er, hvor mange af programmets ' + draft.days.length + ' dage musklen trænes. Hvert sæt tæller med musklens vægt i øvelsen (ret vægtene under Øvelser). Tryk på en muskel for at se, hvor sættene kommer fra.</div>';
 }
 // Fordeling pr. session: lukket som standard, åbnes med et tryk
 function hmHtml(cells){
@@ -1755,7 +1789,7 @@ function hmHtml(cells){
       '<button class="secondary" data-a="tgClear">Ryd</button></div>';
     h += '</div>';
   }
-  if (!tg.sel && !tg.list.length) h += '<div class="cap">Tallet er sæt for musklen på sessionen, og sekundære muskler tæller ½. Hver kolonne er en session i programmets rækkefølge. ' +
+  if (!tg.sel && !tg.list.length) h += '<div class="cap">Tallet er sæt for musklen på sessionen – hvert sæt tæller med musklens vægt i øvelsen. Hver kolonne er en session i programmets rækkefølge. ' +
     'Tryk på et felt og vælg det antal sæt, du vil have, eller lås det, så løsningen ikke må ændre det. Det gælder også sæt i alt nederst. Du kan ændre så mange felter, du vil, og så finder appen én løsning på det hele. Tryk på navnet for at se øvelserne.</div>';
   else if (tg.sel && !tg.list.length) h += '<div class="cap">Vælg et nyt antal med − og +, eller lås tallet. Tryk på flere felter, hvis du vil ændre mere, før du finder en løsning.</div>';
   return h;
@@ -1792,7 +1826,7 @@ function tgLock(){
 // tung træning af samme muskel på sessioner lige efter hinanden, skæv fordeling af øvelser og antal skridt (1,5 pr. skridt).
 function solveTargets(){
   const M = boot.muscles, nm = M.length, mi = {}; M.forEach((m, i) => { mi[m] = i; });
-  const W = {}; boot.exercises.forEach(e => { W[e.name] = [e.muscle, e.m2, e.m3].map((m, k) => m && mi[m] !== undefined ? [mi[m], k ? 0.5 : 1] : null).filter(Boolean); });
+  const W = {}; boot.exercises.forEach(e => { W[e.name] = exW(e).filter(([m]) => mi[m] !== undefined).map(([m, w]) => [mi[m], w]); });
   const days0 = draft.days, nd = days0.length, dIdx = {}; days0.forEach((d, i) => { dIdx[d._id] = i; });
   // Muskelfelter (T) og sæt i alt (TT). Låste felter vejer mere under søgningen og skal holde i de løsninger, der vises først.
   const T = tg.list.filter(x => !x.tot).map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.m !== undefined && x.d !== undefined);
@@ -1817,7 +1851,7 @@ function solveTargets(){
   T.forEach(x => { const c = g0[x.m * nd + x.d]; implT[x.m] += x.t - c; if (c > 1e-9 && x.t <= 1e-9) implF[x.m]--; if (c <= 1e-9 && x.t > 1e-9) implF[x.m]++; });
   const score = (g, cnt, steps, sum) => {
     let s = 0, err = 0, brk = 0;
-    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
+    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > NEAR) brk++; } else { err += e; s += 30 * e; } });
     TT.forEach(x => { const e = Math.abs(sum[x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
     for (let i = 0; i < nm * nd; i++) if (!tset.has(i)) s += Math.abs(g[i] - g0[i]);
     const tt = tot(g), ff = freq(g);
@@ -1877,7 +1911,7 @@ function solveTargets(){
     const step = a.k === 'sets' ? { k: 'sets', di: a.di, name: e.name, from: +e.sets, to: a.to } : { txt };
     return { D, txt, trim: !!a.trim, step };
   };
-  const key = (g, cnt) => Array.from(g, v => Math.round(v * 2)).join(',') + '|' + cnt.join(',');
+  const key = (g, cnt) => Array.from(g, v => Math.round(v * 10)).join(',') + '|' + cnt.join(',');
   const start = { days: days0.map(d => ({ ...d, exercises: d.exercises.slice() })), g: g0, cnt: cnt0, sum: sum0, acts: [] };
   const seen = new Map([[key(g0, cnt0) + '|' + sum0.join(','), 0]]), found = [];
   let beam = [start];
@@ -1923,7 +1957,7 @@ function solveTargets(){
   };
   const wishes = T.filter(t => !t.lock).length + TT.filter(t => !t.lock).length, locks = T.filter(t => t.lock).length + TT.filter(t => t.lock).length;
   return keep.map(x => ({ days: x.days, acts: merged(x.steps || []), err: x.sc.err, ov: over(x.sum), brk: x.sc.brk, locks,
-    hits: T.filter(t => !t.lock && Math.abs(x.g[t.m * nd + t.d] - t.t) < 1e-9).length + TT.filter(t => !t.lock && x.sum[t.d] === t.t).length, total: wishes }));
+    hits: T.filter(t => !t.lock && Math.abs(x.g[t.m * nd + t.d] - t.t) <= NEAR).length + TT.filter(t => !t.lock && x.sum[t.d] === t.t).length, total: wishes }));
 }
 function tgEffHtml(sol){
   const before = draftMuscles(), after = draftMuscles(sol.days), days = draft.days;
@@ -1933,7 +1967,7 @@ function tgEffHtml(sol){
   const cell = (b, a, x) => {
     const tx = b === a ? '<span class="eq">' + half(a) + '</span>' : '<b>' + half(b) + ' → ' + half(a) + '</b>';
     if (!x) return tx;
-    const ok = Math.abs(a - x.t) < 1e-9, lk = x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '';
+    const ok = Math.abs(a - x.t) <= (x.tot ? 1e-9 : NEAR), lk = x.lock ? '<i class="lki">' + LOCK_SVG + '</i>' : '';
     return ok ? '<span class="hit">' + tx + lk + '</span>' : tx + lk + '<span class="miss">' + (x.lock ? 'låst på ' : 'ønsket ') + half(x.t) + '</span>';
   };
   let h = '<table class="cseff"><tr><th></th>' + cols.map(i => '<th>' + esc(dayNm(days[i])) + '</th>').join('') + (wk ? '<th>Uge</th>' : '') + '</tr>';
@@ -1959,7 +1993,7 @@ function tgEffHtml(sol){
 // simple: færre og større øvelser (mindst 2 sæt, hver øvelse koster mere), så tallene rammes lidt mindre præcist
 function buildProgram(onlyKnown, simple){
   const M = boot.muscles, nm = M.length, mi = {}; M.forEach((m, i) => { mi[m] = i; });
-  const W = {}; boot.exercises.forEach(e => { W[e.name] = [e.muscle, e.m2, e.m3].map((m, k) => m && mi[m] !== undefined ? [mi[m], k ? 0.5 : 1] : null).filter(Boolean); });
+  const W = {}; boot.exercises.forEach(e => { W[e.name] = exW(e).filter(([m]) => mi[m] !== undefined).map(([m, w]) => [mi[m], w]); });
   const lib = boot.exercises.map(e => e.name).filter(n => W[n].length && (!onlyKnown || boot.stats[n]));
   const days0 = draft.days, nd = days0.length, dIdx = {}; days0.forEach((d, i) => { dIdx[d._id] = i; });
   const T = tg.list.filter(x => !x.tot).map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.m !== undefined && x.d !== undefined);
@@ -1985,7 +2019,7 @@ function buildProgram(onlyKnown, simple){
   const exCost = (ex) => { let c = 0; ex.forEach(list => list.forEach(e => { c += perEx; if (e.isNew){ c += nov[e.name] || 0; if (e.sets < 2) c += 6; else if (e.sets > 4) c += 1; } })); return c; };
   const score = (g, sum, ex) => {
     let s = 0, err = 0, brk = 0;
-    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
+    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > NEAR) brk++; } else { err += e; s += 30 * e; } });
     TT.forEach(x => { const e = Math.abs(sum[x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
     for (let i = 0; i < nm * nd; i++) if (!tset.has(i)) s += Math.abs(g[i] - g0[i]);
     const tt = tot(g), ff = freq(g);
@@ -2067,7 +2101,7 @@ function buildProgram(onlyKnown, simple){
   });
   let ov = 0; for (let d = 0; d < nd; d++) if (MXs[d] && st.sum[d] > MXs[d]) ov += st.sum[d] - MXs[d];
   const wishes = T.filter(t => !t.lock).length + TT.filter(t => !t.lock).length, locks = T.filter(t => t.lock).length + TT.filter(t => t.lock).length;
-  const hits = T.filter(t => !t.lock && Math.abs(st.g[t.m * nd + t.d] - t.t) < 1e-9).length + TT.filter(t => !t.lock && Math.abs(st.sum[t.d] - t.t) < 1e-9).length;
+  const hits = T.filter(t => !t.lock && Math.abs(st.g[t.m * nd + t.d] - t.t) <= NEAR).length + TT.filter(t => !t.lock && Math.abs(st.sum[t.d] - t.t) < 1e-9).length;
   const fresh = st.ex.flat().filter(e => e.isNew && !boot.stats[e.name]).length;
   return [{ days, acts, err: cur.err, ov, brk: cur.brk, locks, hits, total: wishes, built: true, onlyKnown, simple: !!simple, fresh, score: cur.s }];
 }
@@ -2126,13 +2160,13 @@ function programText(){
   const rows = draftMuscles(), days = draft.days, L = [];
   L.push('Program: ' + ((draft.name || '').trim() || 'Uden navn') + (draftDirty ? ' (ikke gemt)' : ''));
   L.push('');
-  L.push('Sæt pr. muskel pr. uge (sekundære muskler tæller ½ sæt)');
+  L.push('Sæt pr. muskel pr. uge (hvert sæt tæller med musklens vægt i øvelsen, 1 = fuldt sæt)');
   L.push('| Muskel | Sæt | Dage |'); L.push('|---|---:|---:|');
-  rows.forEach(r => L.push('| ' + r.name + ' | ' + fmtN(r.sets) + ' | ' + r.freq + ' |'));
+  rows.forEach(r => L.push('| ' + r.name + ' | ' + fmtW(r.sets) + ' | ' + r.freq + ' |'));
   L.push('');
   L.push('Sæt pr. muskel pr. session');
   L.push('| Muskel | ' + days.map(dayNm).join(' | ') + ' |'); L.push('|---|' + days.map(() => '---:').join('|') + '|');
-  rows.forEach(r => L.push('| ' + r.name + ' | ' + days.map(d => fmtN(r.by[d._id] || 0)).join(' | ') + ' |'));
+  rows.forEach(r => L.push('| ' + r.name + ' | ' + days.map(d => fmtW(r.by[d._id] || 0)).join(' | ') + ' |'));
   L.push('| Sæt i alt | ' + days.map(d => daySets(d)).join(' | ') + ' |');
   if (days.some(dayMax)) L.push('| Maks | ' + days.map(d => dayMax(d) || '–').join(' | ') + ' |');
   L.push('');
@@ -2142,8 +2176,8 @@ function programText(){
     L.push(dayNm(d) + ' (' + d.exercises.length + (d.exercises.length === 1 ? ' øvelse, ' : ' øvelser, ') + daySets(d) + ' sæt)');
     if (!d.exercises.length) L.push('- ingen øvelser');
     d.exercises.forEach(e => {
-      const m = exMus(exInfo(e.name));
-      L.push('- ' + e.name + ': ' + e.sets + ' sæt' + (m.length ? ' (' + m[0] + (m.length > 1 ? '; sekundær: ' + m.slice(1).join(', ') : '') + ')' : ''));
+      const m = exW(exInfo(e.name));
+      L.push('- ' + e.name + ': ' + e.sets + ' sæt' + (m.length ? ' (' + m.map(([x, w]) => x + ' ' + fmtW(w)).join(', ') + ')' : ''));
     });
   });
   return L.join('\n');
@@ -2273,10 +2307,7 @@ function showNewForm(){
   const opts = first => '<option value="">' + (first ? 'Vælg…' : 'Ingen') + '</option>' +
     (boot.muscles || []).map(m => '<option>' + esc(m) + '</option>').join('');
   document.getElementById('list').outerHTML =
-    '<div class="newform" id="list"><label style="margin-top:0">Navn</label><input id="nName" value="' + esc(search.trim()) + '">' +
-    '<label>Primær muskel</label><select id="nM1">' + opts(true) + '</select>' +
-    '<label>Sekundær muskel</label><select id="nM2">' + opts(false) + '</select>' +
-    '<label>Sekundær muskel</label><select id="nM3">' + opts(false) + '</select>' +
+    '<div class="newform form2" id="list"><label style="margin-top:0">Navn</label><input id="nName" value="' + esc(search.trim()) + '">' + musRowsHtml('n', null) +
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
 function closeModal(){ pk = null; document.getElementById('modal').innerHTML = ''; }
@@ -2348,14 +2379,14 @@ document.addEventListener('click', async ev => {
     case 'logMore': loadLog(false); break;
     case 'editEx': openEditEx(el.dataset.n); break;
     case 'saveExEdit': {
-      const d = { old: el.dataset.n, name: document.getElementById('eName').value, m1: document.getElementById('eM1').value,
-                  m2: document.getElementById('eM2').value, m3: document.getElementById('eM3').value };
+      const mr = readMusRows('e'); if (mr.err){ toast(mr.err); break; }
+      const d = Object.assign({ old: el.dataset.n, name: document.getElementById('eName').value }, mr);
       if (!d.name.trim()){ toast('Skriv et navn'); break; }
       el.disabled = true; el.textContent = 'Gemmer…';
       try {
         const res = await call('updateExercise', d);
         const e = boot.exercises.find(x => x.name === d.old);
-        if (e){ e.name = res.name; e.muscle = res.muscle; e.m2 = res.m2; e.m3 = res.m3; }
+        if (e){ e.name = res.name; e.muscle = res.muscle; e.m2 = res.m2; e.m3 = res.m3; e.w1 = res.w1 !== undefined ? res.w1 : d.w1; e.w2 = res.w2 !== undefined ? res.w2 : d.w2; e.w3 = res.w3 !== undefined ? res.w3 : d.w3; }
         boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
         closeModal(); render(); toast(res.renamed ? 'Gemt – navnet er rettet ' + res.renamed + ' steder' : 'Gemt');
         if (sess && res.name !== d.old) sess = null;
@@ -2404,12 +2435,12 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'saveNewEx': {
-      const d = { name: document.getElementById('eName').value.trim().replace(/\s+/g, ' '), m1: document.getElementById('eM1').value,
-                  m2: document.getElementById('eM2').value, m3: document.getElementById('eM3').value };
+      const mr = readMusRows('e'); if (mr.err){ toast(mr.err); break; }
+      const d = Object.assign({ name: document.getElementById('eName').value.trim().replace(/\s+/g, ' ') }, mr);
       if (!d.name){ toast('Skriv et navn'); break; }
       await busy(el, 'Opretter…', async () => {
         const res = await call('addExercise', d);
-        boot.exercises.push({ name: res.name, muscle: d.m1, m2: d.m2, m3: d.m3 });
+        boot.exercises.push({ name: res.name, muscle: d.m1, m2: d.m2, m3: d.m3, w1: d.w1, w2: d.w2, w3: d.w3 });
         boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
         exQ = ''; closeModal(); render(); toast('Øvelsen er oprettet'); loadBoot();
       });
@@ -2514,13 +2545,12 @@ document.addEventListener('click', async ev => {
     case 'pkNew': pk.form = true; pkPaint(); { const n = document.getElementById('pkName'); if (n) n.focus(); } break;
     case 'pkFormBack': pk.form = false; pkPaint(); break;
     case 'pkCreate': {
-      const d = { name: document.getElementById('pkName').value.trim().replace(/\s+/g, ' '), m1: document.getElementById('pkM1').value,
-                  m2: document.getElementById('pkM2').value, m3: document.getElementById('pkM3').value };
+      const mr = readMusRows('pk'); if (mr.err){ toast(mr.err); break; }
+      const d = Object.assign({ name: document.getElementById('pkName').value.trim().replace(/\s+/g, ' ') }, mr);
       if (!d.name){ toast('Skriv et navn'); break; }
-      if (!d.m1){ toast('Vælg den primære muskel'); break; }
       await busy(el, 'Opretter…', async () => {
         const res = await call('addExercise', d);
-        boot.exercises.push({ name: res.name, muscle: d.m1, m2: d.m2, m3: d.m3 });
+        boot.exercises.push({ name: res.name, muscle: d.m1, m2: d.m2, m3: d.m3, w1: d.w1, w2: d.w2, w3: d.w3 });
         boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
         if (!pk) return;
         pk.form = false; pk.q = res.name; const q = document.getElementById('pkq'); if (q) q.value = res.name;
@@ -2574,14 +2604,13 @@ document.addEventListener('click', async ev => {
     case 'openAdd': openAdd(); break;
     case 'newEx': showNewForm(); break;
     case 'saveEx': {
-      const data = { name: document.getElementById('nName').value, m1: document.getElementById('nM1').value,
-                     m2: document.getElementById('nM2').value, m3: document.getElementById('nM3').value };
+      const mr = readMusRows('n'); if (mr.err){ toast(mr.err); break; }
+      const data = Object.assign({ name: document.getElementById('nName').value }, mr);
       if (!data.name.trim()){ toast('Skriv et navn'); break; }
-      if (!data.m1){ toast('Vælg en primær muskel'); break; }
       el.disabled = true; el.textContent = 'Opretter…';
       try {
         const ex = await call('addExercise', data);
-        boot.exercises.push(ex); boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
+        boot.exercises.push(Object.assign({ m2: data.m2, m3: data.m3, w1: data.w1, w2: data.w2, w3: data.w3 }, ex)); boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
         if (s){ s.ex.push(makeEx(ex.name, null)); save(); }
         closeModal(); render(); toast(ex.name + ' er oprettet');
         if (s) window.scrollTo(0, document.body.scrollHeight);
