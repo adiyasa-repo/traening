@@ -483,6 +483,9 @@
   .tgchip.lk{border-color:#6b5323} .tgchip .lkt{color:#ffd28a;font-size:12px}
   .tgnote{font-size:13px;color:var(--muted);align-self:center}
   .cseff .lki{position:static;display:inline-block;vertical-align:-1px;margin-left:4px;color:#ffd28a}
+
+  .tgprog{margin:6px 0 4px;display:flex;flex-direction:column;gap:6px}
+  .tgprog div{font-size:13.5px;line-height:1.35} .tgprog b{font-weight:650} .tgprog span{display:block;color:var(--muted);font-size:12.5px}
 </style>
 </head>
 <body>
@@ -1934,7 +1937,7 @@ function tgEffHtml(sol){
   let h = '<table class="cseff"><tr><th></th>' + cols.map(i => '<th>' + esc(dayNm(days[i])) + '</th>').join('') + (wk ? '<th>Uge</th>' : '') + '</tr>';
   rows.sort((x, y) => (tg.list.some(t => t.m === y.a.name) - tg.list.some(t => t.m === x.a.name))).forEach(({ a, b }) => {
     const mine = tg.list.some(t => t.m === a.name);
-    h += '<tr' + (mine ? ' class="me"' : '') + '><td>' + esc(a.name) + (a.freq < b.freq ? '<em>mister en session</em>' : a.freq > b.freq ? '<em class="up">får en session mere</em>' : '') + '</td>' +
+    h += '<tr' + (mine ? ' class="me"' : '') + '><td>' + esc(a.name) + (a.freq < b.freq ? '<em>mister ' + (b.freq - a.freq === 1 ? 'en session' : (b.freq - a.freq) + ' sessioner') + '</em>' : '') + '</td>' +
       cols.map(i => { const ti = tgFind(a.name, days[i]._id); return '<td>' + cell(b.by[days[i]._id] || 0, a.by[days[i]._id] || 0, ti >= 0 ? tg.list[ti] : null) + '</td>'; }).join('') +
       (wk ? '<td>' + cell(b.sets, a.sets, null) + '</td>' : '') + '</tr>';
   });
@@ -1945,23 +1948,161 @@ function tgEffHtml(sol){
     return '<td' + (ov ? ' class="over"' : '') + '>' + cell(sb[i], sa[i], x) + (ov ? '<span class="miss">over ' + mx + '</span>' : '') + '</td>'; }).join('') + (wk ? '<td></td>' : '') + '</tr>';
   return h + '</table>';
 }
+// ---------- byg program ud fra ønskerne (vælger nye øvelser fra din liste) ----------
+// Lokal søgning: først lægges øvelser til én ad gangen (den, der forbedrer mest), så forbedres der med erstat,
+// flyt, byt, flere/færre sæt og fjern, indtil intet bliver bedre. Samme vægte som "Find løsning": ønsker 30 pr. sæt ved siden af,
+// låste felter 45, maks 6 pr. sæt over, en muskel der mister en session 8. Derudover koster hver øvelse 2 (færre, længere øvelser
+// er bedre end mange små), en øvelse du aldrig har lavet 2,5 ekstra (1 hvis det er over et halvt år siden), en ny øvelse med kun
+// 1 sæt 6 ekstra og over 4 sæt 1 ekstra.
+// simple: færre og større øvelser (mindst 2 sæt, hver øvelse koster mere), så tallene rammes lidt mindre præcist
+function buildProgram(onlyKnown, simple){
+  const M = boot.muscles, nm = M.length, mi = {}; M.forEach((m, i) => { mi[m] = i; });
+  const W = {}; boot.exercises.forEach(e => { W[e.name] = [e.muscle, e.m2, e.m3].map((m, k) => m && mi[m] !== undefined ? [mi[m], k ? 0.5 : 1] : null).filter(Boolean); });
+  const lib = boot.exercises.map(e => e.name).filter(n => W[n].length && (!onlyKnown || boot.stats[n]));
+  const days0 = draft.days, nd = days0.length, dIdx = {}; days0.forEach((d, i) => { dIdx[d._id] = i; });
+  const T = tg.list.filter(x => !x.tot).map(x => ({ m: mi[x.m], d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.m !== undefined && x.d !== undefined);
+  const TT = tg.list.filter(x => x.tot).map(x => ({ d: dIdx[x.id], t: x.t, lock: !!x.lock })).filter(x => x.d !== undefined);
+  if (!T.length && !TT.length) return [];
+  const tset = new Set(T.map(x => x.m * nd + x.d)), MXs = days0.map(dayMax);
+  const now = Date.now(), novelty = n => { const s = boot.stats[n]; if (!s) return 2.5; return (now - new Date(s.last.date).getTime()) / 864e5 > 180 ? 1 : 0; };
+  const nov = {}; lib.forEach(n => { nov[n] = novelty(n); });
+  // Tilstand: øvelser pr. dag + gitter (sæt pr. muskel pr. dag) og sæt i alt pr. dag
+  const mk = days => {
+    const ex = days.map(d => d.exercises.map(e => ({ name: e.name, sets: +e.sets || 0, _id: e._id, repMin: e.repMin, repMax: e.repMax, isNew: false })));
+    const g = new Float64Array(nm * nd), sum = new Float64Array(nd);
+    ex.forEach((list, di) => list.forEach(e => { sum[di] += e.sets; (W[e.name] || []).forEach(([m, f]) => { g[m * nd + di] += e.sets * f; }); }));
+    return { ex, g, sum };
+  };
+  const st0 = mk(days0), g0 = Float64Array.from(st0.g);
+  const tot = g => { const a = new Float64Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) a[m] += g[m * nd + d]; return a; };
+  const freq = g => { const a = new Int8Array(nm); for (let m = 0; m < nm; m++) for (let d = 0; d < nd; d++) if (g[m * nd + d] > 1e-9) a[m]++; return a; };
+  const t0 = tot(g0), implT = Float64Array.from(t0), implF = freq(g0);
+  T.forEach(x => { const c = g0[x.m * nd + x.d]; implT[x.m] += x.t - c; if (c > 1e-9 && x.t <= 1e-9) implF[x.m]--; if (c <= 1e-9 && x.t > 1e-9) implF[x.m]++; });
+  const tmus = new Set(T.map(x => x.m));
+  const perEx = simple ? 6 : 2, minNew = simple ? 2 : 1;
+  const exCost = (ex) => { let c = 0; ex.forEach(list => list.forEach(e => { c += perEx; if (e.isNew){ c += nov[e.name] || 0; if (e.sets < 2) c += 6; else if (e.sets > 4) c += 1; } })); return c; };
+  const score = (g, sum, ex) => {
+    let s = 0, err = 0, brk = 0;
+    T.forEach(x => { const e = Math.abs(g[x.m * nd + x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
+    TT.forEach(x => { const e = Math.abs(sum[x.d] - x.t); if (x.lock){ s += 45 * e; if (e > 1e-9) brk++; } else { err += e; s += 30 * e; } });
+    for (let i = 0; i < nm * nd; i++) if (!tset.has(i)) s += Math.abs(g[i] - g0[i]);
+    const tt = tot(g), ff = freq(g);
+    for (let m = 0; m < nm; m++){ s += Math.abs(tt[m] - implT[m]) * (tmus.has(m) ? 1.5 : 2); if (ff[m] < implF[m]) s += 8 * (implF[m] - ff[m]); }
+    for (let d = 0; d < nd; d++) if (MXs[d] && sum[d] > MXs[d]) s += 6 * (sum[d] - MXs[d]);
+    s += exCost(ex);
+    return { s, err, brk };
+  };
+  const addG = (g, sum, name, di, sets) => { sum[di] += sets; (W[name] || []).forEach(([m, f]) => { g[m * nd + di] += sets * f; }); };
+  const has = (ex, di, name, skip) => ex[di].some((e, i) => e.name === name && i !== skip);
+  // Én ændring prøves på en kopi; kun gitter og summer kopieres fuldt, listerne kun for de berørte dage
+  const tryMove = (st, a) => {
+    const g = Float64Array.from(st.g), sum = Float64Array.from(st.sum), ex = st.ex.slice();
+    const cp = di => { ex[di] = ex[di].slice(); };
+    if (a.k === 'add'){ cp(a.di); ex[a.di].push({ name: a.name, sets: a.sets, isNew: true }); addG(g, sum, a.name, a.di, a.sets); }
+    else if (a.k === 'sets'){ cp(a.di); const e = ex[a.di][a.ei]; ex[a.di][a.ei] = { ...e, sets: a.to }; addG(g, sum, e.name, a.di, a.to - e.sets); }
+    else if (a.k === 'rm'){ cp(a.di); const [e] = ex[a.di].splice(a.ei, 1); addG(g, sum, e.name, a.di, -e.sets); }
+    else if (a.k === 'rep'){ cp(a.di); const e = ex[a.di][a.ei]; ex[a.di][a.ei] = { name: a.name, sets: a.sets, isNew: true }; addG(g, sum, e.name, a.di, -e.sets); addG(g, sum, a.name, a.di, a.sets); }
+    else if (a.k === 'move'){ cp(a.di); cp(a.ki); const [e] = ex[a.di].splice(a.ei, 1); ex[a.ki].push(e); addG(g, sum, e.name, a.di, -e.sets); addG(g, sum, e.name, a.ki, e.sets); }
+    return { ex, g, sum };
+  };
+  let st = { ...st0 }, cur = score(st.g, st.sum, st.ex), rnd = null, wild = 0;
+  // Med rnd sat vælges de første skridt tilfældigt blandt de tre bedste, så flere starter kan finde forskellige løsninger
+  const improve = (gen, maxIter) => {
+    for (let it = 0; it < maxIter; it++){
+      const ok = [];
+      gen(st).forEach(a => { const n = tryMove(st, a), sc = score(n.g, n.sum, n.ex); if (sc.s < cur.s - 1e-9) ok.push({ n, sc }); });
+      if (!ok.length) return;
+      ok.sort((x, y) => x.sc.s - y.sc.s);
+      const pick = rnd && wild > 0 ? ok[Math.floor(rnd() * Math.min(3, ok.length))] : ok[0];
+      if (wild > 0) wild--;
+      st = pick.n; cur = pick.sc;
+    }
+  };
+  const genAdd = s => { const out = []; for (let di = 0; di < nd; di++) lib.forEach(n => { if (!has(s.ex, di, n)) [1, 2, 3, 4].filter(k => k >= minNew).forEach(k => out.push({ k: 'add', di, name: n, sets: k })); }); return out; };
+  const genTweak = s => {
+    const out = [];
+    s.ex.forEach((list, di) => list.forEach((e, ei) => {
+      const hi = e.isNew ? 5 : 20;
+      if (e.sets < hi) out.push({ k: 'sets', di, ei, to: e.sets + 1 });
+      if (e.sets > (e.isNew ? minNew : 1)) out.push({ k: 'sets', di, ei, to: e.sets - 1 });
+      out.push({ k: 'rm', di, ei });
+      for (let ki = 0; ki < nd; ki++) if (ki !== di && !has(s.ex, ki, e.name)) out.push({ k: 'move', di, ei, ki });
+    }));
+    return out;
+  };
+  const genRep = s => {
+    const out = [];
+    s.ex.forEach((list, di) => list.forEach((e, ei) => { lib.forEach(n => { if (n !== e.name && !has(s.ex, di, n, ei)) [2, 3, 4].forEach(k => out.push({ k: 'rep', di, ei, name: n, sets: k })); }); }));
+    return out;
+  };
+  const runOnce = () => {
+    improve(s => genAdd(s).concat(genTweak(s)), 80);
+    for (let round = 0; round < 3; round++){
+      const before = cur.s;
+      improve(genTweak, 40); improve(genRep, 25); improve(s => genAdd(s).concat(genTweak(s)), 20);
+      if (cur.s > before - 1e-9) break;
+    }
+  };
+  // Første forsøg er helt grådigt; derefter tre forsøg med lidt tilfældighed i starten. Den bedste beholdes.
+  let bestSt = null, bestSc = null, seed = 7;
+  for (let run = 0; run < 4; run++){
+    st = { ...st0 }; cur = score(st.g, st.sum, st.ex);
+    rnd = run ? () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } : null; wild = run ? 4 : 0;
+    runOnce();
+    if (!bestSc || cur.s < bestSc.s - 1e-9){ bestSt = st; bestSc = cur; }
+  }
+  st = bestSt; cur = bestSc;
+  const base = score(st0.g, st0.sum, st0.ex);
+  if (cur.s >= base.s - 1e-9) return [];
+  // Til visning: nye dage med _id på nye øvelser, og en kort liste over, hvad der er ændret pr. dag
+  const days = days0.map((d, di) => ({ ...d, exercises: st.ex[di].map(e => ({ name: e.name, sets: e.sets, repMin: e.repMin == null ? null : e.repMin, repMax: e.repMax == null ? null : e.repMax, _id: e._id || 'e' + uid() })) }));
+  const acts = [];
+  days0.forEach((d, di) => {
+    const was = {}; d.exercises.forEach(e => { was[e.name] = +e.sets || 0; });
+    const now_ = {}; st.ex[di].forEach(e => { now_[e.name] = e.sets; });
+    Object.keys(now_).forEach(n => { if (!(n in was)) acts.push('Tilføj ' + n + ' (' + now_[n] + ' sæt) til ' + dayNm(d)); else if (was[n] !== now_[n]) acts.push(n + ' på ' + dayNm(d) + ': ' + was[n] + ' → ' + now_[n] + ' sæt'); });
+    Object.keys(was).forEach(n => { if (!(n in now_)) acts.push('Fjern ' + n + ' fra ' + dayNm(d)); });
+  });
+  let ov = 0; for (let d = 0; d < nd; d++) if (MXs[d] && st.sum[d] > MXs[d]) ov += st.sum[d] - MXs[d];
+  const wishes = T.filter(t => !t.lock).length + TT.filter(t => !t.lock).length, locks = T.filter(t => t.lock).length + TT.filter(t => t.lock).length;
+  const hits = T.filter(t => !t.lock && Math.abs(st.g[t.m * nd + t.d] - t.t) < 1e-9).length + TT.filter(t => !t.lock && Math.abs(st.sum[t.d] - t.t) < 1e-9).length;
+  const fresh = st.ex.flat().filter(e => e.isNew && !boot.stats[e.name]).length;
+  return [{ days, acts, err: cur.err, ov, brk: cur.brk, locks, hits, total: wishes, built: true, onlyKnown, simple: !!simple, fresh, score: cur.s }];
+}
 let tgSols = [];
 function openSolve(){
-  modal('<h3>Finder en løsning…</h3>');
+  modal('<h3>Finder en løsning…</h3><div class="sub">Prøver at flytte og bytte øvelser og at bygge med øvelser fra din liste. Det kan tage et par sekunder.</div>');
   setTimeout(() => {
-    tgSols = solveTargets();
+    const moved = solveTargets();
+    // Byg med øvelser fra listen: en enkel udgave (færre, større øvelser) og en præcis udgave, begge med øvelser du har lavet før.
+    // Har listen øvelser, du aldrig har lavet, prøves den enkle udgave også med dem, og den vises kun, hvis den er bedre.
+    const sig = x => JSON.stringify(x.days.map(d => d.exercises.map(e => e.name + e.sets)));
+    const built = [];
+    const push = (x, test) => { if (x && !built.some(y => sig(y) === sig(x)) && (!test || test(x))) built.push(x); };
+    const simpleK = buildProgram(true, true)[0]; push(simpleK);
+    push(buildProgram(true, false)[0]);
+    if (boot.exercises.some(e => !boot.stats[e.name])) push(buildProgram(false, true)[0], x => !simpleK || x.score < simpleK.score - 1e-9);
+    tgSols = moved.concat(built);
     const nW = tg.list.filter(x => !x.lock).length, nL = tg.list.filter(x => x.lock).length;
     let h = '<h3>Forslag</h3><div class="sub">' + ([nW ? nW + (nW === 1 ? ' ønske' : ' ønsker') : '', nL ? nL + (nL === 1 ? ' låst felt' : ' låste felter') : ''].filter(Boolean).join(' · ') || 'Hold sessionerne inden for maks') + '</div>';
-    if (!tgSols.length) h += '<div class="pknote">Jeg kunne ikke finde ændringer i programmet, der kommer tættere på dine ønsker. Prøv andre tal, eller tilføj en ny øvelse til sessionen.</div>';
-    h += tgSols.map((s, k) => '<button class="mvo' + (k === 0 ? ' best' : '') + '" data-a="tgUse" data-k="' + k + '"><span class="t">' +
-      ([s.total ? (s.hits === s.total ? 'Rammer ' + (s.total === 1 ? 'ønsket' : 'alle ' + s.total + ' ønsker') : 'Rammer ' + s.hits + ' af ' + s.total + ' ønsker') : '',
+    const title = s => ([s.total ? (s.hits === s.total ? 'Rammer ' + (s.total === 1 ? 'ønsket' : 'alle ' + s.total + ' ønsker') : 'Rammer ' + s.hits + ' af ' + s.total + ' ønsker') : '',
         s.locks ? (s.brk ? 'bryder ' + s.brk + (s.brk === 1 ? ' lås' : ' låse') : 'holder ' + (s.locks === 1 ? 'låsen' : 'alle låse')) : '',
-        s.ov ? s.ov + ' sæt over maks' : ''].filter(Boolean).join(' · ') || 'Alle sessioner inden for maks').replace(/^./, c => c.toUpperCase()) +
-      (k === 0 ? '<span class="mvb">Bedst</span>' : '') + '</span><ol class="tgsteps">' + s.acts.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol>' + tgEffHtml(s) + '</button>').join('');
+        s.ov ? s.ov + ' sæt over maks' : ''].filter(Boolean).join(' · ') || 'Alle sessioner inden for maks').replace(/^./, c => c.toUpperCase());
+    // Mange ændringer vises som det færdige program pr. dag i stedet for en lang liste af skridt
+    const body = s => s.acts.length > 6
+      ? '<div class="tgprog">' + s.days.map(d => '<div><b>' + esc(dayNm(d)) + '</b> · ' + daySets(d) + ' sæt<span>' + (d.exercises.map(e => esc(e.name) + ' ' + e.sets).join(' · ') || 'ingen øvelser') + '</span></div>').join('') + '</div>'
+      : '<ol class="tgsteps">' + s.acts.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol>';
+    const card = (s, k, best) => '<button class="mvo' + (best ? ' best' : '') + '" data-a="tgUse" data-k="' + k + '"><span class="t">' + title(s) + (best ? '<span class="mvb">Bedst</span>' : '') + '</span>' +
+      (s.built ? '<span class="s">' + (s.simple ? 'Enkel: færre og større øvelser' : 'Præcis: rammer tallene tættere, også med små øvelser') + ' · ' +
+        (s.onlyKnown ? 'kun øvelser, du har lavet før' : s.fresh + ' du ikke har lavet før') + (s.err ? ' · afviger i alt ' + half(s.err) + ' sæt fra ønskerne' : '') + '</span>' : '') +
+      body(s) + tgEffHtml(s) + '</button>';
+    if (moved.length) h += '<div class="pklbl">Flyt og byt det, du har</div>' + moved.map((s, k) => card(s, k, k === 0)).join('');
+    if (built.length) h += '<div class="pklbl">Byg med øvelser fra din liste</div>' + built.map((s, k) => card(s, moved.length + k, false)).join('');
+    if (!tgSols.length) h += '<div class="pknote">Jeg kunne ikke finde ændringer, der kommer tættere på dine ønsker. Prøv andre tal.</div>';
     // Ønsker om flere sæt kan også løses med en ny øvelse, som du selv vælger
     const rows = draftMuscles(), ups = tg.list.map((x, i) => ({ x, i, c: x.tot ? 0 : cellVal(rows, x.m, x.id) })).filter(o => !o.x.tot && o.x.t > o.c);
-    if (ups.length) h += '<div class="pklbl">Eller tilføj en ny øvelse</div>' + ups.map(o => '<button class="pknew" style="margin-top:6px" data-a="tgAdd" data-i="' + o.i + '">+ ' +
-      esc(o.x.m) + ' på ' + esc(dayNm(draft.days.find(d => d._id === o.x.id))) + '</button>').join('');
+    if (ups.length && ups.length <= 4) h += '<div class="pklbl">Eller vælg selv en øvelse</div>' + ups.map(o => '<button class="pknew" style="margin-top:6px" data-a="tgAdd" data-i="' + o.i + '">+ ' +
+      esc(o.x.m) + ' på ' + esc(dayNm(dayById(o.x.id))) + '</button>').join('');
     h += '<button class="secondary" data-a="closeModal" style="margin-top:12px">Tilbage til gitteret</button>';
     const f = document.querySelector('#modal .fin'); if (f) f.innerHTML = h;
   }, 30);
@@ -1969,7 +2110,7 @@ function openSolve(){
 function useSolution(k){
   const s = tgSols[k]; if (!s) return;
   const before = draftMuscles();
-  snap(s.acts.length === 1 ? s.acts[0].charAt(0).toLowerCase() + s.acts[0].slice(1) : s.acts.length + ' ændringer fra forslaget');
+  snap(s.built ? 'byg ud fra ønskerne' : s.acts.length === 1 ? s.acts[0].charAt(0).toLowerCase() + s.acts[0].slice(1) : s.acts.length + ' ændringer fra forslaget');
   draft.days = s.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }));
   tg = { list: tg.list.filter(x => x.lock), sel: null }; tgSols = []; // låse bliver stående til næste ændring
   closeModal(); syncDirty(); paintList(); showDiff(before);
