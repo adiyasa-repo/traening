@@ -554,6 +554,8 @@ if (!st.sw) st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefor
 let draftBase = [], stickPast = false, draftOrig = null, undoStack = [], pk = null, tg = { list: [], sel: null };
 let progs = null, progActive = '', draft = null, draftDirty = false, progBusy = false, openDay = -1, diffTimer = null;
 let lastBoot = 0, dataView = 'prog', exQ = '', logQ = '', sess = null, sessMore = false, logBusy = false, logTimer = null;
+// inflight: id'er på sæt, der er sendt, men endnu ikke bekræftet af serveren
+const inflight = new Set();
 let flushing = false, syncErr = false, wakeLock = null, search = '', justTicked = null, pendingRender = false, renderedActive = -1;
 const isTyping = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input,select')); };
 
@@ -655,8 +657,9 @@ function startSession(dayName){
 function openFinish(){
   const s = st.session; if (!s) return;
   const c = sessionCounts(s);
-  // Intet logget endnu (fx åbnet bare for at kigge): luk uden at spørge
-  if (!c.done && !st.queue.length) return finishNow();
+  // Intet logget (fx åbnet for at kigge, eller sæt krydset af og fra igen): luk uden at spørge.
+  // Ændringer, der ikke er sendt endnu, ligger på telefonen og sendes stadig bagefter.
+  if (!c.done) return finishNow();
   const dur = st.sw.before || st.sw.running ? fmtClock(swTotal()) : '–';
   document.getElementById('modal').innerHTML =
     '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
@@ -665,7 +668,7 @@ function openFinish(){
       tile(c.done + ' / ' + c.total, 'sæt logget') + tile(fmtN(Math.round(c.vol / 10) / 100) + ' t', 'volumen') +
       tile(dur, 'tid (stopur)') + tile(c.prs, c.prs === 1 ? 'ny PR' : 'nye PR', c.prs > 0) +
     '</div>' +
-    (st.queue.length ? '<div class="warn">' + st.queue.length + ' ændring(er) venter på at blive sendt. De sendes, når der er forbindelse.</div>' : '') +
+    (syncErr && st.queue.length ? '<div class="warn">Der er ingen forbindelse lige nu. Sættene er gemt på telefonen og sendes automatisk – du kan godt afslutte.</div>' : '') +
     '<button class="primary" data-a="finishNow">Afslut træning</button>' +
     '<button class="secondary" data-a="closeModal">Fortsæt</button></div></div></div>';
 }
@@ -674,7 +677,8 @@ function finishNow(){
 }
 function enqueue(op){
   if (op.type === 'del'){
-    const i = st.queue.findIndex(o => o.type === 'log' && o.item.id === op.id);
+    // Er sættet slet ikke sendt endnu, fjernes det bare fra køen. Er det på vej, skal det slettes bagefter.
+    const i = st.queue.findIndex(o => o.type === 'log' && o.item.id === op.id && !inflight.has(o.item.id));
     if (i >= 0){ st.queue.splice(i, 1); return; }
   }
   st.queue.push(op);
@@ -721,21 +725,24 @@ async function flush(){
   flushing = true; renderSync();
   try {
     while (st.queue.length){
-      const before = st.queue.length;
+      // Mens et kald er på vej, kan der komme nye ændringer i køen; derfor tælles, hvad dette kald fjernede
+      let len0;
       if (st.queue[0].type === 'log'){
         const batch = [];
         for (const o of st.queue){ if (o.type !== 'log') break; batch.push(o.item); }
-        const res = await call('logSets', batch);
+        batch.forEach(it => inflight.add(it.id));
+        let res;
+        try { res = await call('logSets', batch); } finally { batch.forEach(it => inflight.delete(it.id)); }
         const ok = new Set(res.saved);
-        st.queue = st.queue.filter(o => !(o.type === 'log' && ok.has(o.item.id)));
+        len0 = st.queue.length; st.queue = st.queue.filter(o => !(o.type === 'log' && ok.has(o.item.id)));
       } else {
         const ids = [];
         for (const o of st.queue){ if (o.type !== 'del') break; ids.push(o.id); }
         await call('deleteSets', ids);
-        st.queue = st.queue.filter(o => !(o.type === 'del' && ids.includes(o.id)));
+        len0 = st.queue.length; st.queue = st.queue.filter(o => !(o.type === 'del' && ids.includes(o.id)));
       }
       save();
-      if (st.queue.length >= before) break;
+      if (st.queue.length >= len0) break;
     }
     syncErr = false;
   } catch(e){
@@ -1574,7 +1581,7 @@ const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function openNote(name){
   const cur = noteOf(name);
   modal('<h3>Note</h3><div class="sub">' + esc(name) + ' · står her, indtil du ændrer den</div>' +
-    '<textarea id="noteTxt" rows="3" maxlength="500" placeholder="Fx orange bånd, sæde 4">' + esc(cur) + '</textarea>' +
+    '<textarea id="noteTxt" rows="3" maxlength="500">' + esc(cur) + '</textarea>' +
     '<button class="primary" data-a="saveNote" data-n="' + esc(name) + '">Gem</button>' +
     (cur ? '<button class="danger" data-a="delNote" data-n="' + esc(name) + '">Slet note</button>' : '') +
     '<button class="secondary" data-a="closeModal">Luk</button>');
