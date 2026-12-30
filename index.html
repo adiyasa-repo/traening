@@ -496,6 +496,22 @@
   .exnote svg{flex:0 0 15px;width:15px;height:15px;margin-top:2px;color:#7aa7ff}
   .exnote span{white-space:pre-wrap;overflow-wrap:anywhere}
   .form2 textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:12px;font-size:16px;font-family:inherit;line-height:1.4;resize:vertical;margin-top:12px}
+
+  .bar-in.mini{display:flex;align-items:center;gap:14px;padding:8px 14px}
+  .mc{display:flex;flex-direction:column;min-width:64px}
+  .mc .l{font-size:11.5px;color:var(--muted);font-weight:600}
+  .mc .v{font-size:22px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums}
+  .mc .v.r{font-size:26px;color:#9cc0ff}
+  .mc + .mc .v{color:var(--muted)}
+  .bar .pz{margin-left:auto;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .bar .pz svg{width:18px;height:18px}
+  .bar .lapb{height:44px;padding:0 22px}
+
+  .set.wait{opacity:.45;transition:opacity .15s} .set.wait:focus-within{opacity:1}
+  .set.nx .n{color:#9cc0ff}
+  .set.nx .fld input{border-color:#34507f;background:#16202f}
+  .set.nx .fld input::placeholder{color:#64748b}
+  .set.nx .tick{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
 </style>
 </head>
 <body>
@@ -632,6 +648,8 @@ function startSession(dayName){
   const day = boot.days.find(d => d.name === dayName);
   st.session = { workout: day ? day.name : 'Fri træning', date: dkToday(),
                  ex: day ? day.exercises.map(e => makeEx(e.name, e)) : [] };
+  // Stopuret starter med passet og nulstilles, når passet afsluttes
+  const t0 = Date.now(); st.sw = { running: true, start: t0, before: 0, lapStart: t0, lapBefore: 0, lap: 1 };
   save(); render(); requestWake(); window.scrollTo(0, 0);
 }
 function openFinish(){
@@ -652,7 +670,7 @@ function openFinish(){
     '<button class="secondary" data-a="closeModal">Fortsæt</button></div></div></div>';
 }
 function finishNow(){
-  st.session = null; save(); releaseWake(); closeModal(); render(); flush(); loadBoot(); window.scrollTo(0, 0);
+  st.session = null; st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 }; save(); releaseWake(); closeModal(); render(); flush(); loadBoot(); window.scrollTo(0, 0);
 }
 function enqueue(op){
   if (op.type === 'del'){
@@ -860,9 +878,10 @@ function renderCard(ex, ei, total, active){
   const nt = noteOf(ex.name);
   if (nt) h += '<button class="exnote" data-a="note" data-n="' + esc(ex.name) + '" aria-label="Note – tryk for at rette">' + NOTE_SVG + '<span>' + esc(nt) + '</span></button>';
   h += '<div class="sets">';
+  const nx = ex.sets.findIndex(x => !x.done);
   ex.sets.forEach((x, si) => {
     const dis = x.done ? ' readonly' : '';
-    const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : '') + (justTicked === ei + '-' + si ? ' just' : '');
+    const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : si === nx ? ' nx' : ' wait') + (justTicked === ei + '-' + si ? ' just' : '');
     h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '"><div class="n">' + (si + 1) + '</div>' +
          '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '" placeholder="' + esc(x.gw || '') + '"' + dis + '>' + unitHtml(x.w, x.gw, 'kg') + '</div>' +
          '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '" placeholder="' + esc(x.gr || '') + '"' + dis + '>' + unitHtml(x.r, x.gr, 'reps') + '</div>' +
@@ -1002,16 +1021,19 @@ function weightChart(series){
 
 function swTotal(){ const w = st.sw; return w.before + (w.running ? Date.now() - w.start : 0); }
 function swLap(){ const w = st.sw; return w.lapBefore + (w.running ? Date.now() - w.lapStart : 0); }
+const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>';
+// Stopuret vises kun under et pas, som én smal linje: omgang (stort), total (lille), pause og Omgang
 function renderBar(){
   const bar = document.getElementById('bar');
-  if (st.tab !== 'train'){ bar.innerHTML = ''; return; }
-  const w = st.sw, fresh = !w.running && w.before === 0;
-  bar.innerHTML = '<div class="bar"><div class="bar-in">' +
-    '<div class="clock"><div class="l">Total</div><div class="v" id="tTotal">0:00</div></div>' +
-    '<div class="clock rest"><div class="l">Omgang ' + w.lap + '</div><div class="v" id="tRest">0:00</div></div>' +
-    (w.running
-      ? '<button data-a="swLap">Omgang</button><button class="stop sec" data-a="swToggle">Stop</button>'
-      : '<button class="sec" data-a="swReset"' + (fresh ? ' disabled' : '') + '>Nulstil</button><button class="go" data-a="swToggle">Start</button>') +
+  document.body.classList.toggle('hasbar', st.tab === 'train' && !!st.session);
+  if (st.tab !== 'train' || !st.session){ bar.innerHTML = ''; return; }
+  const w = st.sw;
+  bar.innerHTML = '<div class="bar"><div class="bar-in mini">' +
+    '<div class="mc"><span class="l">Omgang ' + w.lap + '</span><b class="v r" id="tRest">0:00</b></div>' +
+    '<div class="mc"><span class="l">Total</span><b class="v" id="tTotal">0:00</b></div>' +
+    '<button class="pz" data-a="swToggle" aria-label="' + (w.running ? 'Sæt stopuret på pause' : 'Start stopuret igen') + '">' + (w.running ? PAUSE_SVG : PLAY_SVG) + '</button>' +
+    (w.running ? '<button class="lapb" data-a="swLap">Omgang</button>' : '<button class="lapb go" data-a="swToggle">Fortsæt</button>') +
     '</div></div>';
   updateClocks();
 }
