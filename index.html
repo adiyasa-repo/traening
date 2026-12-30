@@ -490,6 +490,12 @@
   .mwrow{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px;margin-bottom:8px}
   .mwrow select{margin:0} .mwrow select:disabled{opacity:.45}
   .mwcap{font-size:12.5px;color:var(--muted);line-height:1.4;margin:2px 2px 12px}
+
+  .tools .ntb{color:var(--dim)} .tools .ntb svg{width:16px;height:16px}
+  .exnote{display:flex;align-items:flex-start;gap:8px;width:100%;margin-top:10px;padding:9px 11px;border-radius:11px;background:#1d2533;border:1px solid #2c3a52;color:#c9d6ea;font-size:14.5px;line-height:1.35;text-align:left}
+  .exnote svg{flex:0 0 15px;width:15px;height:15px;margin-top:2px;color:#7aa7ff}
+  .exnote span{white-space:pre-wrap;overflow-wrap:anywhere}
+  .form2 textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:12px;font-size:16px;font-family:inherit;line-height:1.4;resize:vertical;margin-top:12px}
 </style>
 </head>
 <body>
@@ -554,7 +560,7 @@ async function call(fn, ...args){
 async function loadBoot(){
   try {
     boot = await call('getBootstrap'); lastBoot = Date.now();
-    lsSet(LS_BOOT, boot);
+    lsSet(LS_BOOT, boot); syncNotes();
     if (isTyping()) pendingRender = true; else if (st.tab === 'data') paintList(); else render();
   } catch(e){
     if (!boot) document.getElementById('app').innerHTML =
@@ -683,7 +689,14 @@ function tick(ei, si){
   justTicked = ei + '-' + si;
   enqueue({ type: 'log', item: { id: set.id, date: s.date, workout: s.workout, exercise: ex.name, set: setNo, weight: w, reps: r, ts: now, rest: null } });
   if (navigator.vibrate) navigator.vibrate(set.pr ? [30, 60, 30] : 25);
-  save(); refresh([ei]); flush();
+  swAutoLap(now);
+  save(); refresh([ei]); renderBar(); flush();
+}
+// Når et sæt krydses af, slår stopuret en omgang (pausen begynder). Står stopuret stille, startes det.
+function swAutoLap(t){
+  const w = st.sw;
+  if (w.running){ w.lapBefore = 0; w.lapStart = t; w.lap++; }
+  else { if (w.before) w.lap++; w.start = t; w.lapStart = t; w.lapBefore = 0; w.running = true; requestWake(); }
 }
 async function flush(){
   if (flushing || !st.queue.length) { renderSync(); return; }
@@ -831,7 +844,8 @@ function renderCard(ex, ei, total, active){
           '</div>';
   h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
   if (!collapsed){
-    h += '<div class="tools"><button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
+    h += '<div class="tools">' + (noteOf(ex.name) ? '' : '<button class="ntb" data-a="note" data-n="' + esc(ex.name) + '" aria-label="Skriv en note">' + NOTE_SVG + '</button>') +
+         '<button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
   }
   h += '</div>';
   if (collapsed) return h + '</div>';
@@ -843,6 +857,8 @@ function renderCard(ex, ei, total, active){
   } else {
     h += '<div class="prline first"><b>Første gang</b></div>';
   }
+  const nt = noteOf(ex.name);
+  if (nt) h += '<button class="exnote" data-a="note" data-n="' + esc(ex.name) + '" aria-label="Note – tryk for at rette">' + NOTE_SVG + '<span>' + esc(nt) + '</span></button>';
   h += '<div class="sets">';
   ex.sets.forEach((x, si) => {
     const dis = x.done ? ' readonly' : '';
@@ -1501,6 +1517,47 @@ function openChanges(){
 
 // ---------- øvelsesvælger (byt, tilføj, tilføj til en muskel) ----------
 const exInfo = n => boot.exercises.find(e => e.name === n);
+// ---------- faste noter pr. øvelse ----------
+// Ligger i Exercise List (kolonne H). Telefonen holder en kopi; pend er noter, der endnu ikke er gemt på serveren.
+const LS_NOTES = 'traening.notes.v1';
+let notes = lsGet(LS_NOTES) || { v: {}, pend: {} };
+const nSrv = () => boot.exercises.some(e => e.note !== undefined);
+function noteOf(name){
+  if (notes.pend[name] || !nSrv()) return notes.v[name] || '';
+  const e = exInfo(name); return (e && e.note) || '';
+}
+function setNote(name, text){
+  text = String(text || '').replace(/\r/g, '').trim();
+  notes.v[name] = text; notes.pend[name] = true; lsSet(LS_NOTES, notes); syncNotes();
+}
+async function syncNotes(){
+  if (!nSrv()) return;
+  for (const name of Object.keys(notes.pend)){
+    try {
+      const res = await call('setExerciseNote', { name, note: notes.v[name] || '' });
+      const e = exInfo(name); if (e) e.note = res.note;
+      delete notes.pend[name]; lsSet(LS_NOTES, notes); lsSet(LS_BOOT, boot);
+    } catch(err){
+      if (/findes ikke/.test((err && err.message) || '')){ delete notes.pend[name]; lsSet(LS_NOTES, notes); }
+    }
+  }
+}
+function renameNote(old, name){
+  if (old === name || !(old in notes.v)) return;
+  notes.v[name] = notes.v[old]; delete notes.v[old];
+  if (notes.pend[old]){ notes.pend[name] = true; delete notes.pend[old]; }
+  lsSet(LS_NOTES, notes);
+}
+const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+function openNote(name){
+  const cur = noteOf(name);
+  modal('<h3>Note</h3><div class="sub">' + esc(name) + ' · står her, indtil du ændrer den</div>' +
+    '<textarea id="noteTxt" rows="3" maxlength="500" placeholder="Fx orange bånd, sæde 4">' + esc(cur) + '</textarea>' +
+    '<button class="primary" data-a="saveNote" data-n="' + esc(name) + '">Gem</button>' +
+    (cur ? '<button class="danger" data-a="delNote" data-n="' + esc(name) + '">Slet note</button>' : '') +
+    '<button class="secondary" data-a="closeModal">Luk</button>');
+  const ta = document.getElementById('noteTxt'); if (ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
 const exMus = e => e ? [e.muscle, e.m2, e.m3].filter(Boolean) : [];
 // Hvor meget et sæt af øvelsen tæller for hver muskel: [[muskel, vægt], ...]. Vægtene kommer fra Exercise List (kolonne E–G);
 // mangler de, bruges 1 for første muskel og 0,5 for de andre.
@@ -2378,6 +2435,12 @@ document.addEventListener('click', async ev => {
     case 'dview': if (draft && draftDirty && el.dataset.v !== 'prog'){ toast('Gem eller kassér programmet først'); break; } dataView = el.dataset.v; render(); if (dataView === 'log' && !sess) loadLog(true); if (dataView === 'prog' && !progs) loadProgs(); break;
     case 'logMore': loadLog(false); break;
     case 'editEx': openEditEx(el.dataset.n); break;
+    case 'note': openNote(el.dataset.n); break;
+    case 'saveNote': case 'delNote': {
+      const name = el.dataset.n, t = el.dataset.a === 'delNote' ? '' : document.getElementById('noteTxt').value;
+      setNote(name, t); closeModal(); render();
+      toast(noteOf(name) ? 'Noten er gemt' : 'Noten er slettet'); break;
+    }
     case 'saveExEdit': {
       const mr = readMusRows('e'); if (mr.err){ toast(mr.err); break; }
       const d = Object.assign({ old: el.dataset.n, name: document.getElementById('eName').value }, mr);
@@ -2386,6 +2449,7 @@ document.addEventListener('click', async ev => {
       try {
         const res = await call('updateExercise', d);
         const e = boot.exercises.find(x => x.name === d.old);
+        renameNote(d.old, res.name);
         if (e){ e.name = res.name; e.muscle = res.muscle; e.m2 = res.m2; e.m3 = res.m3; e.w1 = res.w1 !== undefined ? res.w1 : d.w1; e.w2 = res.w2 !== undefined ? res.w2 : d.w2; e.w3 = res.w3 !== undefined ? res.w3 : d.w3; }
         boot.exercises.sort((x, y) => x.name.localeCompare(y.name)); lsSet(LS_BOOT, boot);
         closeModal(); render(); toast(res.renamed ? 'Gemt – navnet er rettet ' + res.renamed + ' steder' : 'Gemt');
