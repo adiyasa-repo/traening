@@ -560,6 +560,11 @@
   .months.few .mo .c{font-size:12px;color:var(--text)}
   .months.few .mo .b{border-radius:7px 7px 3px 3px}
   .months.few .mo .x{font-size:11px}
+
+  .mtop .grow{flex:1}
+  .mo{position:relative}
+  .mo.ny::before{content:'';position:absolute;left:-2px;top:0;bottom:26px;border-left:1px dashed #2c3a4f}
+  .months:not(.few) .mo .x{white-space:nowrap;overflow:visible}
 </style>
 </head>
 <body>
@@ -1119,7 +1124,7 @@ function periodPane(o){
     '<div><b>' + fmtN(Math.round(o.avg * 10) / 10) + '</b><span>sæt pr. uge i snit</span></div></div>' +
     '<h2>Sæt pr. uge <span class="h2s">' + esc(o.sub) + '</span></h2>' +
     '<div class="months' + (few ? ' few' : '') + '">' + o.rows.map((r, i) =>
-      '<div class="mo' + (i === o.rows.length - 1 ? ' now' : '') + '"><div class="c">' + val(r.wk) + '</div>' +
+      '<div class="mo' + (i === o.rows.length - 1 ? ' now' : '') + (r.ny ? ' ny' : '') + '"><div class="c">' + val(r.wk) + '</div>' +
       '<div class="b" style="height:calc((100% - 46px) * ' + (r.wk / mx).toFixed(3) + ')"></div><div class="x">' + r.label + '</div></div>').join('') + '</div>' +
     '<h2>Styrke</h2>' + histLine(o.rows) + (o.note ? '<div class="legend">' + o.note + '</div>' : '');
 }
@@ -1196,13 +1201,18 @@ function histSeries(M, sessions){
 function histPane(M, sessions){
   const H = histSeries(M, sessions);
   if (!H || !H.rows.some(r => r.wk)) return '<div class="msg">Ingen sæt for ' + esc(M) + ' endnu.</div>';
-  const rows = H.rows.map((r, i) => Object.assign({}, r, { label: r.label === 'jan' || i === 0 ? r.label + '<br>' + String(r.y).slice(2) : r.label.charAt(0) }));
+  // Tidslinje: hver 3. måned regnet tilbage fra nu får et navn, årstallet står ved årets første navn, og nytår er en stiplet streg
+  const seen = {};
+  const rows = H.rows.map((r, i) => {
+    const show = (H.rows.length - 1 - i) % 3 === 0, yr = show && !seen[r.y] ? (seen[r.y] = 1, '<br>' + r.y) : '';
+    return Object.assign({}, r, { label: show ? r.label + yr : '', ny: i > 0 && r.label === 'jan' });
+  });
   const sv = rows.filter(r => r.s !== null), total = H.rows.reduce((a, r) => a + r.sets, 0);
   const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
   const weeks = Math.max(1, (t(dkToday()) - t(H.first) + 1) / 7);
   return periodPane({ rows, chg: sv.length > 1 ? sv[sv.length - 1].s : null, chgTxt: 'stærkere siden ' + MDA[+H.first.slice(5, 7) - 1] + ' ' + H.first.slice(0, 4),
     avg: total / weeks, sub: 'snit pr. måned',
-    note: 'Styrke: dit bedste sæt i hver øvelse pr. måned mod din første måned med den. Én øvelse kan højst flytte ±50 %.' });
+    note: 'Styrke: dit bedste sæt i hver øvelse hver måned, sammenlignet med den første måned, du lavede øvelsen.' });
 }
 function histLine(rows){
   const pts = rows.map((r, i) => [i, r.s]).filter(p => p[1] !== null);
@@ -1214,6 +1224,7 @@ function histLine(rows){
   const last = pts[pts.length - 1];
   return '<svg class="hline" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Styrke i procent siden start">' +
     '<line x1="0" x2="' + W + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#2c3a4f" stroke-dasharray="3 4"/>' +
+    rows.map((r, i) => r.ny ? '<line x1="' + (i / rows.length * W).toFixed(1) + '" x2="' + (i / rows.length * W).toFixed(1) + '" y1="0" y2="' + Hh + '" stroke="#2c3a4f" stroke-dasharray="2 4"/>' : '').join('') +
     '<text x="' + (W - 2) + '" y="' + Math.min(Hh - 2, Y(0) + 12).toFixed(1) + '" text-anchor="end" fill="#5d6878" font-size="10">0 %</text>' +
     '<path d="' + pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ') + '" fill="none" stroke="#7aa7ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
     pts.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="2.6" fill="#7aa7ff"/>').join('') +
