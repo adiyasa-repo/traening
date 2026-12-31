@@ -68,7 +68,7 @@
   .card.active .num{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
   .card.done .num{background:var(--ok);color:#052e14}
   .ttl{flex:1;min-width:0}
-  .ex-name{font-weight:720;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+  .ex-name{font-weight:720;font-size:17px;line-height:1.2;overflow-wrap:break-word;hyphens:auto}
   .summary{font-size:13px;color:#86efac;margin-top:2px}
   .summary.nxt{color:var(--muted)}
   .card.later{padding:10px 14px;margin-bottom:8px}
@@ -512,6 +512,11 @@
   .set.nx .fld input{border-color:#34507f;background:#16202f}
   .set.nx .fld input::placeholder{color:#64748b}
   .set.nx .tick{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+
+  .mitem{display:flex;align-items:center;gap:12px;width:100%;height:54px;padding:0 14px;margin-top:8px;border-radius:13px;background:var(--card2);font-size:16px;font-weight:620;text-align:left}
+  .mitem svg{width:19px;height:19px;color:#9cc0ff;flex:0 0 19px}
+  .mitem.bad{color:#fca5a5} .mitem.bad svg{color:#fca5a5}
+  .fin .mitem + .secondary{margin-top:14px}
 </style>
 </head>
 <body>
@@ -870,9 +875,8 @@ function renderCard(ex, ei, total, active){
           '</div>';
   h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
   if (!collapsed){
-    h += '<div class="tools">' + (noteOf(ex.name) ? '' : '<button class="ntb" data-a="note" data-n="' + esc(ex.name) + '" aria-label="Skriv en note">' + NOTE_SVG + '</button>') +
-         '<button class="ntb" data-a="liveSwap" data-e="' + ei + '" aria-label="Byt øvelse">' + SWAP_SVG + '</button>' +
-         '<button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
+    // Sjældne handlinger (byt, note, fjern) ligger bag én knap, så navnet får plads
+    h += '<div class="tools"><button class="ntb" data-a="exMenu" data-e="' + ei + '" aria-label="Flere valg for ' + esc(ex.name) + '">' + MORE_SVG + '</button></div>';
   }
   h += '</div>';
   if (collapsed) return h + '</div>';
@@ -1578,6 +1582,16 @@ function renameNote(old, name){
   notes.v[name] = notes.v[old]; delete notes.v[old];
   if (notes.pend[old]){ notes.pend[name] = true; delete notes.pend[old]; }
   lsSet(LS_NOTES, notes);
+}
+const MORE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+function openExMenu(ei){
+  const ex = st.session.ex[ei], nt = noteOf(ex.name);
+  const item = (a, icon, t, extra) => '<button class="mitem' + (extra || '') + '" data-a="' + a + '" data-e="' + ei + '" data-n="' + esc(ex.name) + '">' + icon + '<span>' + t + '</span></button>';
+  modal('<h3>' + esc(ex.name) + '</h3>' +
+    item('liveSwap', SWAP_SVG, 'Byt øvelse') +
+    item('note', NOTE_SVG, nt ? 'Ret note' : 'Skriv note') +
+    item('rm', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', 'Fjern fra passet', ' bad') +
+    '<button class="secondary" data-a="closeModal">Luk</button>');
 }
 const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h13a4 4 0 014 4"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8a4 4 0 01-4-4"/></svg>';
 const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -2500,6 +2514,7 @@ document.addEventListener('click', async ev => {
     case 'editEx': openEditEx(el.dataset.n); break;
     case 'note': openNote(el.dataset.n); break;
     case 'liveSwap': openPicker({ mode: 'live', ei: +el.dataset.e }); break;
+    case 'exMenu': openExMenu(ei); break;
     case 'saveNote': case 'delNote': {
       const name = el.dataset.n, t = el.dataset.a === 'delNote' ? '' : document.getElementById('noteTxt').value;
       setNote(name, t); closeModal(); render();
