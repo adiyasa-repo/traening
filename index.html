@@ -565,6 +565,16 @@
   .mo{position:relative}
   .mo.ny::before{content:'';position:absolute;left:-2px;top:0;bottom:26px;border-left:1px dashed #2c3a4f}
   .months:not(.few) .mo .x{white-space:nowrap;overflow:visible}
+
+  .mpanel{padding:2px 16px}
+  .mpanel .mrow{grid-template-columns:minmax(0,6.6em) minmax(0,1fr) 4em;gap:14px;padding:9px 0;border-top:1px solid var(--line)}
+  .mpanel .mrow:first-child{border-top:0}
+  .mrow .nm{font-size:15px;font-weight:620}
+  .mrow .val{font-size:14px}
+  .mrow .val span{color:var(--dim)}
+  .pb{height:7px;border-radius:4px;background:var(--card3);overflow:hidden}
+  .pb i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .pb.full i{background:linear-gradient(90deg,#6aa0ff,#9a84ff)}
 </style>
 </head>
 <body>
@@ -992,18 +1002,15 @@ function renderStats(){
       '<div class="ks">' + trained + (trained === 1 ? ' dag' : ' dage') + ' · ' + fmtN(t.volume7T || 0) + ' t</div></div>' +
     weightCard() + '</div>';
   // Musklerne – hele bredden
-  h += '<div class="mhead"><span>Muskler de sidste 7 dage</span><span>sæt</span></div><div class="panel mpanel">';
+  // Én linje pr. muskel: navn, en bjælke mod ugens mål og tallet. Tryk for at se udviklingen.
+  h += '<div class="mhead"><span>Muskler de sidste 7 dage</span><span>sæt af mål</span></div><div class="panel mpanel">';
   o.muscles.forEach((m, mi) => {
-    const days = m.days || [];
-    h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div><div class="dots">' +
-         [0, 1, 2, 3, 4, 5, 6].map(i => '<i' + (days[i] > 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
-         '<div class="val"><b>' + fmtN(m.week) + '</b>/' + fmtN(m.target) + '</div></button>';
+    const w = Math.round(m.week * 10) / 10, tg = m.target || 0, pct = tg ? Math.min(100, w / tg * 100) : (w ? 100 : 0);
+    h += '<button class="frow mrow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div>' +
+         '<div class="pb' + (tg && w >= tg ? ' full' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+         '<div class="val"><b>' + fmtN(w) + '</b>' + (tg ? '<span> / ' + fmtN(tg) + '</span>' : '') + '</div></button>';
   });
   h += '</div>';
-  const prs = t.prList || [];
-  h += prs.length
-    ? '<button class="prline2" data-a="prList"><span><b>' + prs.length + (prs.length === 1 ? ' ny PR' : ' nye PR\'er') + '</b> de sidste 30 dage</span><span>›</span></button>'
-    : '<div class="prline2 none">Ingen nye PR\'er de sidste 30 dage</div>';
   h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
   return h;
 }
