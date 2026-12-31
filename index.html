@@ -871,6 +871,7 @@ function renderCard(ex, ei, total, active){
   h += '<div class="pill">' + doneN + '/' + ex.sets.length + '</div>';
   if (!collapsed){
     h += '<div class="tools">' + (noteOf(ex.name) ? '' : '<button class="ntb" data-a="note" data-n="' + esc(ex.name) + '" aria-label="Skriv en note">' + NOTE_SVG + '</button>') +
+         '<button class="ntb" data-a="liveSwap" data-e="' + ei + '" aria-label="Byt øvelse">' + SWAP_SVG + '</button>' +
          '<button data-a="rm" data-e="' + ei + '" aria-label="Fjern">✕</button></div>';
   }
   h += '</div>';
@@ -1578,6 +1579,7 @@ function renameNote(old, name){
   if (notes.pend[old]){ notes.pend[name] = true; delete notes.pend[old]; }
   lsSet(LS_NOTES, notes);
 }
+const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h13a4 4 0 014 4"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8a4 4 0 01-4-4"/></svg>';
 const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 function openNote(name){
   const cur = noteOf(name);
@@ -1606,10 +1608,13 @@ function daysTxt(idx){
   if (pick.length > 1 && m.every(x => x && x[1] === m[0][1])) return m[0][1] + idx.map(i => m[i][2]).join(' og ');
   return pick.join(' og ');
 }
-function pkOld(){ return pk.mode === 'swap' ? draft.days[pk.di].exercises[pk.ei] : null; }
-function pkTargetDay(){ return pk.mode === 'muscle' ? pk.day : pk.di; }
-function inDays(name){ const r = []; draft.days.forEach((d, i) => { if (d.exercises.some(e => e.name === name)) r.push(i); }); return r; }
+// mode 'live' = byt en øvelse i det pas, du er i gang med (ændrer ikke programmet)
+const pkSwap = () => pk.mode === 'swap' || pk.mode === 'live';
+function pkOld(){ return pk.mode === 'swap' ? draft.days[pk.di].exercises[pk.ei] : pk.mode === 'live' ? st.session.ex[pk.ei] : null; }
+function pkTargetDay(){ return pk.mode === 'muscle' ? pk.day : pk.mode === 'live' ? 0 : pk.di; }
+function inDays(name){ const r = []; if (!draft) return r; draft.days.forEach((d, i) => { if (d.exercises.some(e => e.name === name)) r.push(i); }); return r; }
 function openPicker(o){
+  if (o.mode === 'live') return openLivePicker(o.ei);
   const old = o.mode === 'swap' ? draft.days[o.di].exercises[o.ei] : null, oi = old && exInfo(old.name);
   pk = { mode: o.mode, di: o.di, ei: o.ei, muscle: o.muscle || '', q: '', sel: '', form: false, dayManual: false, day: o.di >= 0 ? o.di : 0,
          chip: o.mode === 'swap' ? (oi ? 'like' : 'all') : o.mode === 'muscle' ? o.muscle : 'all',
@@ -1625,11 +1630,34 @@ function openPicker(o){
     '<div class="pklist" id="pklist"></div></div></div>';
   pkPaint();
 }
+function openLivePicker(ei){
+  const ex = st.session.ex[ei], oi = exInfo(ex.name), left = ex.sets.filter(x => !x.done).length, done = ex.sets.length - left;
+  pk = { mode: 'live', di: -1, ei, muscle: '', q: '', sel: '', form: false, dayManual: false, day: 0, chip: oi ? 'like' : 'all', sets: Math.max(1, left || ex.sets.length) };
+  const sub = done ? done + ' sæt er logget og bliver på ' + ex.name + '. Den nye øvelse kommer lige efter.' : 'Kun i dag – programmet ændres ikke';
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet pk">' +
+    '<div class="pkh"><div class="pkt"><div class="grow"><h3>' + esc('Byt ' + ex.name) + '</h3><div class="sub">' + esc(sub) + '</div></div>' +
+    '<button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<input class="pkq" id="pkq" placeholder="Søg øvelse eller muskel" autocomplete="off" enterkeyhint="search">' +
+    '<div class="pkchips" id="pkchips"></div></div>' +
+    '<div class="pklist" id="pklist"></div></div></div>';
+  pkPaint();
+}
+// Byt øvelsen i passet. Er der allerede logget sæt, bliver de på den gamle øvelse, og den nye sættes ind lige efter.
+function liveSwap(ei, name, n){
+  const s = st.session, ex = s.ex[ei], old = ex.name, fresh = makeEx(name, { sets: n });
+  const done = ex.sets.filter(x => x.done);
+  fresh.open = true;
+  if (done.length){ ex.sets = done; ex.open = false; s.ex.splice(ei + 1, 0, fresh); }
+  else s.ex[ei] = fresh;
+  save(); render(); toast(old + ' → ' + name);
+  const c = document.getElementById('c' + (done.length ? ei + 1 : ei)); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
 function pkChipsHtml(){
   const old = pkOld(), oi = old && exInfo(old.name), om = exMus(oi);
   // Ved byt kommer den gamle øvelses muskler først; ved "tilføj til en muskel" står den muskel forrest
   const first = pk.mode === 'muscle' ? [pk.muscle] : om, order = [...first, ...boot.muscles.filter(m => !first.includes(m))];
-  const chips = pk.mode === 'swap' ? (oi ? [['like', 'Ligner']] : []).concat(order.map(m => [m, m]), [['all', 'Alle']])
+  const chips = pkSwap() ? (oi ? [['like', 'Ligner']] : []).concat(order.map(m => [m, m]), [['all', 'Alle']])
               : pk.mode === 'muscle' ? [[order[0], order[0]], ['all', 'Alle']].concat(order.slice(1).map(m => [m, m]))
               : [['all', 'Alle']].concat(order.map(m => [m, m]));
   return chips.map(([v, t]) => '<button class="pkc' + (pk.chip === v ? ' on' : '') + (pk.q.trim() ? ' off' : '') + '" data-a="pkChip" data-c="' + esc(v) + '">' + esc(t) + '</button>').join('');
@@ -1657,6 +1685,7 @@ function pkGroups(){
 }
 // En dag er låst, hvis øvelsen allerede er på den (ved byt tæller den gamle øvelse ikke med)
 function pkBlocked(name, di){
+  if (pk.mode === 'live') return st.session.ex.some((e, i) => e.name === name && i !== pk.ei);
   if (di < 0 || !draft.days[di]) return true;
   return draft.days[di].exercises.some((e, i) => e.name === name && !(pk.mode === 'swap' && di === pk.di && i === pk.ei));
 }
@@ -1688,6 +1717,10 @@ function pkPreviewHtml(name){
   }
   h += '<div class="pkrow2"><span class="pklbl" style="margin:0">Sæt</span><div class="stepper"><button data-a="pkSets" data-v="-1" aria-label="Færre sæt"' + (pk.sets <= 1 ? ' disabled' : '') + '>−</button><b>' + pk.sets +
        '</b><button data-a="pkSets" data-v="1" aria-label="Flere sæt"' + (pk.sets >= 20 ? ' disabled' : '') + '>+</button></div></div>';
+  if (pk.mode === 'live'){
+    if (blocked) return h + '<div class="pknote">' + esc(name) + ' er allerede med i passet.</div></div>';
+    return h + '<button class="primary" data-a="pkGo">' + esc('Byt til ' + name) + '</button></div>';
+  }
   if (blocked){
     h += '<div class="pknote">' + esc(name) + ' er allerede på ' + (di < 0 ? 'alle dage' : esc(dayNm(draft.days[di]))) + '.</div></div>';
     return h;
@@ -1709,7 +1742,7 @@ function pkRowHtml(e, M){
   const ds = inDays(e.name), d = lastDate(e.name), sel = pk.sel === e.name;
   const di = pkTargetDay(), dis = pk.mode !== 'muscle' && pkBlocked(e.name, di);
   const mus = musTxt(e, M);
-  const inTxt = ds.length ? (pk.mode !== 'muscle' && ds.includes(di) ? 'Allerede på dagen' : 'Med i ' + daysTxt(ds)) : '';
+  const inTxt = pk.mode === 'live' ? (dis ? 'Med i passet' : '') : ds.length ? (pk.mode !== 'muscle' && ds.includes(di) ? 'Allerede på dagen' : 'Med i ' + daysTxt(ds)) : '';
   return '<div class="pkr' + (sel ? ' sel' : '') + (dis ? ' dis' : '') + '" data-n="' + esc(e.name) + '">' +
     '<button class="pkb"' + (dis ? '' : ' data-a="pkSel" data-n="' + esc(e.name) + '"') + ' aria-expanded="' + sel + '">' +
     '<span class="n">' + esc(e.name) + '</span><span class="h">' + (d ? 'Sidst ' + shortDate(d) : 'Ny') + '</span>' +
@@ -1746,6 +1779,7 @@ function pkSelect(name){
   }
 }
 function pkCommit(){
+  if (pk.mode === 'live'){ const name = pk.sel, ei = pk.ei, n = pk.sets; if (!name || pkBlocked(name)) return; pk = null; closeModal(); liveSwap(ei, name, n); return; }
   const name = pk.sel, di = pkTargetDay(); if (!name || di < 0 || pkBlocked(name, di)) return;
   const before = draftMuscles(), mode = pk.mode;
   let label, ei;
@@ -2465,6 +2499,7 @@ document.addEventListener('click', async ev => {
     case 'logMore': loadLog(false); break;
     case 'editEx': openEditEx(el.dataset.n); break;
     case 'note': openNote(el.dataset.n); break;
+    case 'liveSwap': openPicker({ mode: 'live', ei: +el.dataset.e }); break;
     case 'saveNote': case 'delNote': {
       const name = el.dataset.n, t = el.dataset.a === 'delNote' ? '' : document.getElementById('noteTxt').value;
       setNote(name, t); closeModal(); render();
