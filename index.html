@@ -93,7 +93,7 @@
   .fld input:focus{outline:none;border-color:var(--accent);background:#1b2738}
   .fld input::placeholder{color:#4a5566;font-weight:700;font-style:normal;font-size:19px;opacity:1}
   .fld .dlt{font-size:12.5px;font-weight:700}
-  .fld .dlt.up,.set.ok .fld .dlt.up{color:#7aa7ffb3} .fld .dlt.dn,.set.ok .fld .dlt.dn{color:#8994a3b3}
+  .fld .dlt.up,.set.ok .fld .dlt.up{color:#86efacc0} .fld .dlt.dn,.set.ok .fld .dlt.dn{color:#8994a3b3}
   .fld span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:12px;font-weight:600;pointer-events:none}
   .tick{height:50px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:var(--dim);display:flex;align-items:center;justify-content:center;transition:transform .12s}
   .tick:active{transform:scale(.92)}
@@ -403,9 +403,10 @@
   .hmn{text-align:left;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;height:26px;color:var(--text)}
   .hmn.zero{color:var(--dim)}
   .hmc{height:28px;width:100%;border-radius:7px;transition:background .25s;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#dbe6ff}
-  .hmc.q3{color:#fff} .hmc.q4{color:#0b1220}
+  .hmc.q1,.hmc.q2,.hmc.q3{color:#fff} .hmc.q4{color:#0b1220}
   .q0{background:transparent;border:1px dashed #2c3648}
-  .q1{background:#233760} .q2{background:#3159a8} .q3{background:#5585ea} .q4{background:#a8c8ff}
+  /* Én blå farve i fire lige store lyshedstrin: flere sæt = lysere */
+  .q1{background:#1757ac} .q2{background:#2370cd} .q3{background:#338ced} .q4{background:#6aabf1}
   .hmc.flash{animation:hmpop .9s ease}
   @keyframes hmpop{0%{transform:scale(1)}30%{transform:scale(1.15);box-shadow:0 0 0 2px #cfe0ff}100%{transform:scale(1)}}
   .mvo{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--card2)}
@@ -517,6 +518,13 @@
   .mitem svg{width:19px;height:19px;color:#9cc0ff;flex:0 0 19px}
   .mitem.bad{color:#fca5a5} .mitem.bad svg{color:#fca5a5}
   .fin .mitem + .secondary{margin-top:14px}
+
+  .set .n{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
+  .set .n i{display:block;width:12px;height:12px} .set .n i svg{display:block;width:100%;height:100%}
+  .set .n.up{color:#86efac} .set .n.up i{color:#4ade80}
+  .set .n.pr{color:var(--gold)} .set .n.pr i{width:14px;height:14px;color:var(--gold)}
+  .set.prx .fld input{border-color:#fbbf2480}
+  .set.prx .tick{box-shadow:0 0 0 2px var(--gold)}
 </style>
 </head>
 <body>
@@ -852,6 +860,31 @@ function refresh(eis){
 }
 
 // Til højre i feltet: enheden, eller forskellen til sidst (+2,5 / −1) når der er skrevet et andet tal
+// Sæt sammenlignet med samme sæt sidste gang og med PR: 'pr', 'up' (bedre end sidst) eller ''
+const beatLast = (set, w, r) => { const gw = parseN(set.gw), gr = parseN(set.gr); return set.gw !== '' && gw !== null && gr !== null && e1rm(w, r) > e1rm(gw, gr) + 1e-9; };
+function setMark(ex, set){
+  const w = parseN(set.w !== '' ? set.w : (set.gw || null)), r = parseN(set.r !== '' ? set.r : (set.gr || null));
+  if (w === null || r === null || r <= 0) return '';
+  if (set.done) return set.pr ? 'pr' : beatLast(set, w, r) ? 'up' : '';
+  if (set.w === '' && set.r === '') return '';
+  const val = e1rm(w, r), best = prBest(ex.name);
+  const todayBest = Math.max(0, ...ex.sets.filter(x => x.done).map(x => e1rm(parseN(x.w) || 0, parseN(x.r) || 0)));
+  if (best !== null && val > best + 1e-9 && val > todayBest + 1e-9) return 'pr';
+  return beatLast(set, w, r) ? 'up' : '';
+}
+const CHEV_SVG = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5"/></svg>';
+const CUP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 01-4 4h-.35A5 5 0 0113 14.9V17h3v3H8v-3h3v-2.1A5 5 0 018.35 12H8a4 4 0 01-4-4V5h3V3zm10 4v3a2 2 0 002-2V7h-2zM5 7v1a2 2 0 002 2V7H5z"/></svg>';
+function setNoHtml(si, mk){
+  return '<div class="n' + (mk ? ' ' + mk : '') + '"' + (mk === 'up' ? ' title="Bedre end sidst"' : mk === 'pr' ? ' title="Ny PR"' : '') + '>' + (si + 1) +
+    (mk === 'up' ? '<i>' + CHEV_SVG + '</i>' : mk === 'pr' ? '<i>' + CUP_SVG + '</i>' : '') + '</div>';
+}
+// Opdaterer mærket på et sæt, mens der skrives
+function paintMark(ei, si){
+  const row = document.querySelector('[data-row="' + ei + '-' + si + '"]'); if (!row) return;
+  const ex = st.session.ex[ei], set = ex.sets[si], mk = setMark(ex, set);
+  row.classList.toggle('up', mk === 'up'); row.classList.toggle('prx', mk === 'pr' && !set.done);
+  const n = row.querySelector('.n'); if (n){ const t = document.createElement('div'); t.innerHTML = setNoHtml(si, mk); n.replaceWith(t.firstChild); }
+}
 function unitHtml(val, ghost, unit){
   const v = parseN(val), g = parseN(ghost);
   if (v === null || g === null || val === '' || ghost === '' || ghost == null || Math.abs(v - g) < 1e-9) return '<span>' + unit + '</span>';
@@ -894,8 +927,9 @@ function renderCard(ex, ei, total, active){
   const nx = ex.sets.findIndex(x => !x.done);
   ex.sets.forEach((x, si) => {
     const dis = x.done ? ' readonly' : '';
-    const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : si === nx ? ' nx' : ' wait') + (justTicked === ei + '-' + si ? ' just' : '');
-    h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '"><div class="n">' + (si + 1) + '</div>' +
+    const mk = setMark(ex, x);
+    const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : si === nx ? ' nx' : ' wait') + (mk === 'up' ? ' up' : mk === 'pr' && !x.done ? ' prx' : '') + (justTicked === ei + '-' + si ? ' just' : '');
+    h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '">' + setNoHtml(si, mk) +
          '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '" placeholder="' + esc(x.gw || '') + '"' + dis + '>' + unitHtml(x.w, x.gw, 'kg') + '</div>' +
          '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '" placeholder="' + esc(x.gr || '') + '"' + dis + '>' + unitHtml(x.r, x.gr, 'reps') + '</div>' +
          '<button class="tick" data-a="tick" data-e="' + ei + '" data-s="' + si + '">' + CHECK + '</button></div>';
@@ -2806,6 +2840,7 @@ document.addEventListener('input', ev => {
   el.classList.remove('need');
   const sp = el.nextElementSibling;
   if (sp){ const t = document.createElement('div'); t.innerHTML = el.dataset.in === 'w' ? unitHtml(set.w, set.gw, 'kg') : unitHtml(set.r, set.gr, 'reps'); sp.replaceWith(t.firstChild); }
+  paintMark(+el.dataset.e, +el.dataset.s);
   save();
 });
 document.addEventListener('visibilitychange', () => {
