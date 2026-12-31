@@ -548,8 +548,12 @@
 
   .sheet::before{content:'';display:block;flex:none;width:38px;height:5px;border-radius:3px;background:#3a4556;margin:8px auto 0}
   .mfin{padding-top:6px}
-  .mhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .mhead h3{margin:0}
+  .mtop{display:flex;align-items:center;gap:6px}
+  .mtop h3{margin:0}
+  .mpos{font-size:12.5px;color:var(--dim);margin-top:1px}
+  .mnav{width:40px;padding:0;display:flex;align-items:center;justify-content:center}
+  .mnav svg{width:16px;height:16px} .mnav.dn svg{transform:rotate(180deg)} .mnav:disabled{opacity:.3}
+  #mbody{touch-action:pan-x}
   .mpane h2{margin:16px 2px 4px;font-size:15px}
   .mpane .legend{margin-top:4px}
   .months.few{gap:8px}
@@ -1057,27 +1061,55 @@ function spark(a){
     '<path d="M' + X(last[0]).toFixed(1) + ' ' + Y(last[1]).toFixed(1) + 'h0" stroke="#eef1f5" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
 }
 const pctTxt = c => (c > 0 ? '+' : c < 0 ? '−' : '±') + fmtN(Math.abs(Math.round(c * 10) / 10)) + ' %';
-// Muskel i Oversigt: to sider med samme opbygning, man kan swipe mellem – de sidste 8 uger og hele historikken.
-// Alt skal kunne ses uden at rulle; arket lukkes med Luk, et tryk udenfor eller ved at trække det ned.
+// Muskel i Oversigt: to sider med samme opbygning, man kan swipe vandret mellem – de sidste 8 uger og hele historikken.
+// Swipe op/ned skifter til næste/forrige muskel i listen. Arket lukkes med Luk, et tryk udenfor eller ved at trække i toppen.
+let mus = null;   // { mi, pane }
 function openMuscle(mi){
-  const m = boot.overview.muscles[mi]; if (!m) return;
+  if (!boot.overview.muscles[mi]) return;
+  mus = { mi, pane: mus && document.getElementById('msheet') ? mus.pane : 0 };
+  document.getElementById('modal').innerHTML =
+    '<div class="modal" data-a="closeModal"><div class="sheet msheet" id="msheet"><div class="fin mfin">' +
+    '<div class="mtop"><div class="grow"><h3 id="mTitle"></h3><div class="mpos" id="mPos"></div></div>' +
+    '<button class="btn mnav" data-a="musStep" data-d="-1" aria-label="Forrige muskel">' + CHEV_SVG + '</button>' +
+    '<button class="btn mnav dn" data-a="musStep" data-d="1" aria-label="Næste muskel">' + CHEV_SVG + '</button>' +
+    '<button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<div class="mtabs" role="tablist"><button role="tab" data-a="mPane" data-p="0">Sidste 8 uger</button><button role="tab" data-a="mPane" data-p="1">Siden start</button></div>' +
+    '<div id="mbody"></div></div></div></div>';
+  fillMuscle();
+}
+function fillMuscle(){
+  const list = boot.overview.muscles, m = list[mus.mi];
+  document.getElementById('mTitle').textContent = m.name;
+  document.getElementById('mPos').textContent = (mus.mi + 1) + ' af ' + list.length;
+  document.querySelectorAll('.mnav').forEach(b => { b.disabled = +b.dataset.d < 0 ? mus.mi === 0 : mus.mi === list.length - 1; });
   const wk = m.weeks || [], s = m.strength || [], f = s.find(v => v !== null && v !== undefined);
   const rows = wk.map((v, i) => ({ label: i === 7 ? 'nu' : '−' + (7 - i), wk: v, s: s[i] === null || s[i] === undefined ? null : s[i] - f }));
   const p1 = periodPane({ rows, chg: trendChange(s), chgTxt: 'styrke de sidste 2 måneder', avg: wk.reduce((a, v) => a + v, 0) / 8, sub: 'hver søjle er 7 dage', note: '' });
-  document.getElementById('modal').innerHTML =
-    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin mfin">' +
-    '<div class="mhead"><h3>' + esc(m.name) + '</h3><button class="btn" data-a="closeModal">Luk</button></div>' +
-    '<div class="mtabs" role="tablist"><button role="tab" data-a="mPane" data-p="0" aria-selected="true">Sidste 8 uger</button><button role="tab" data-a="mPane" data-p="1" aria-selected="false">Siden start</button></div>' +
-    '<div class="mpanes" id="mpanes"><section class="mpane" aria-label="Sidste 8 uger">' + p1 + '</section>' +
-    '<section class="mpane" id="mHist" aria-label="Siden start"><div class="msg">Henter din historik…</div></section></div>' +
-    '</div></div></div>';
+  const hs = histNow();
+  document.getElementById('mbody').innerHTML = '<div class="mpanes" id="mpanes"><section class="mpane" aria-label="Sidste 8 uger">' + p1 + '</section>' +
+    '<section class="mpane" id="mHist" aria-label="Siden start">' + (hs ? histPane(m.name, hs) : '<div class="msg">Henter din historik…</div>') + '</section></div>';
   const ps = document.getElementById('mpanes');
-  ps.addEventListener('scroll', () => {
-    const i = Math.round(ps.scrollLeft / Math.max(1, ps.clientWidth));
-    document.querySelectorAll('.mtabs [data-p]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.p === i)));
-  }, { passive: true });
-  loadHist().then(ss => { const el = document.getElementById('mHist'); if (el) el.innerHTML = histPane(m.name, ss); })
-    .catch(() => { const el = document.getElementById('mHist'); if (el) el.innerHTML = '<div class="msg">Kunne ikke hente historikken – prøv igen, når der er forbindelse.</div>'; });
+  ps.scrollLeft = mus.pane * ps.clientWidth;
+  paneTabs();
+  ps.addEventListener('scroll', () => { mus.pane = Math.round(ps.scrollLeft / Math.max(1, ps.clientWidth)); paneTabs(); }, { passive: true });
+  if (!histFresh()) loadHist().then(refreshHistPane).catch(() => { const el = document.getElementById('mHist'); if (el && !histNow()) el.innerHTML = '<div class="msg">Kunne ikke hente historikken – prøv igen, når der er forbindelse.</div>'; });
+}
+const paneTabs = () => document.querySelectorAll('.mtabs [data-p]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.p === mus.pane)));
+function refreshHistPane(){
+  const el = document.getElementById('mHist'), hs = histNow();
+  if (el && hs && mus && boot.overview.muscles[mus.mi]) el.innerHTML = histPane(boot.overview.muscles[mus.mi].name, hs);
+}
+// Skift muskel med en kort glide-animation: næste glider op, forrige glider ned
+function musStep(d){
+  const n = mus.mi + d, b = document.getElementById('mbody');
+  if (!b || n < 0 || n >= boot.overview.muscles.length){ if (b){ b.style.transition = 'transform .2s ease-out, opacity .2s'; b.style.transform = ''; b.style.opacity = ''; } return false; }
+  b.style.transition = 'transform .14s ease-in, opacity .14s'; b.style.transform = 'translateY(' + (d > 0 ? -70 : 70) + 'px)'; b.style.opacity = '0';
+  setTimeout(() => {
+    mus.mi = n; fillMuscle();
+    b.style.transition = 'none'; b.style.transform = 'translateY(' + (d > 0 ? 70 : -70) + 'px)'; b.offsetHeight;
+    b.style.transition = 'transform .2s ease-out, opacity .2s'; b.style.transform = ''; b.style.opacity = '';
+  }, 140);
+  return true;
 }
 // Én side: to nøgletal, sæt pr. uge som søjler og styrken som en linje under samme søjler
 function periodPane(o){
@@ -1091,8 +1123,17 @@ function periodPane(o){
       '<div class="b" style="height:calc((100% - 46px) * ' + (r.wk / mx).toFixed(3) + ')"></div><div class="x">' + r.label + '</div></div>').join('') + '</div>' +
     '<h2>Styrke</h2>' + histLine(o.rows) + (o.note ? '<div class="legend">' + o.note + '</div>' : '');
 }
-// Hele loggen hentes én gang pr. åbning af appen (eller igen efter et nyt pas) og holdes i hukommelsen
-let histCache = null;
+// Hele loggen bruges til "Siden start". Den gemmes på telefonen, så den vises med det samme, og hentes på ny i baggrunden,
+// når Oversigt åbnes (højst hvert 10. minut, og altid efter et nyt pas).
+const LS_HIST = 'traening.hist.v1';
+let histCache = null, histMem = null;
+function histNow(){
+  if (histMem) return histMem;
+  const c = lsGet(LS_HIST);
+  if (c && Array.isArray(c.v)) histMem = c.v.map(([date, sets]) => ({ date, sets: sets.map(([exercise, weight, reps]) => ({ exercise, weight, reps })) }));
+  return histMem;
+}
+const histFresh = () => !!(histCache && histCache.done && Date.now() - histCache.at < 10 * 60e3);
 function loadHist(){
   if (histCache && Date.now() - histCache.at < 10 * 60e3) return histCache.p;
   const p = (async () => {
@@ -1102,9 +1143,12 @@ function loadHist(){
       all.push(...r.sessions); off += r.sessions.length;
       if (!r.more || !r.sessions.length) break;
     }
-    return all;
+    histMem = all.map(s => ({ date: s.date, sets: s.sets.map(x => ({ exercise: x.exercise, weight: x.weight, reps: x.reps })) }));
+    lsSet(LS_HIST, { at: Date.now(), v: histMem.map(s => [s.date, s.sets.map(x => [x.exercise, x.weight, x.reps])]) });
+    histCache.done = true;
+    return histMem;
   })();
-  histCache = { at: Date.now(), p };
+  histCache = { at: Date.now(), p, done: false };
   p.catch(() => { histCache = null; });
   return p;
 }
@@ -2617,27 +2661,41 @@ function closeModal(){ pk = null; document.getElementById('modal').innerHTML = '
 
 // Træk et ark nedad for at lukke det (kun når indholdet under fingeren er rullet helt op)
 (() => {
-  let sh = null, y0 = 0, x0 = 0, dy = 0, t0 = 0, mode = '';
+  let sh = null, y0 = 0, x0 = 0, dy = 0, t0 = 0, mode = '', musArea = false;
   const scrolled = (el, stop) => { for (let e = el; e && e !== stop.parentNode; e = e.parentNode) if (e.scrollTop > 0) return true; return false; };
   document.addEventListener('touchstart', ev => {
     const s = ev.target.closest && ev.target.closest('.sheet');
     if (!s || ev.touches.length !== 1 || ev.target.closest('textarea,select') || scrolled(ev.target, s)) return;
     sh = s; y0 = ev.touches[0].clientY; x0 = ev.touches[0].clientX; dy = 0; t0 = Date.now(); mode = '';
+    musArea = s.id === 'msheet' && !!ev.target.closest('#mbody');
   }, { passive: true });
   document.addEventListener('touchmove', ev => {
     if (!sh) return;
     const t = ev.touches[0], ddy = t.clientY - y0, ddx = t.clientX - x0;
     if (!mode){
       if (Math.abs(ddy) < 8 && Math.abs(ddx) < 8) return;
-      mode = ddy > 0 && Math.abs(ddy) > Math.abs(ddx) * 1.2 ? 'drag' : 'no';
+      const vert = Math.abs(ddy) > Math.abs(ddx) * 1.2;
+      mode = vert && musArea ? 'mus' : vert && ddy > 0 ? 'drag' : 'no';
       if (mode === 'drag') sh.style.transition = 'none';
+      if (mode === 'mus') document.getElementById('mbody').style.transition = 'none';
+    }
+    if (mode === 'mus'){
+      dy = ddy; const b = document.getElementById('mbody');
+      b.style.transform = 'translateY(' + (dy * 0.45).toFixed(1) + 'px)'; b.style.opacity = String(Math.max(0.35, 1 - Math.abs(dy) / 320)); ev.preventDefault(); return;
     }
     if (mode !== 'drag') return;
     dy = Math.max(0, ddy); sh.style.transform = 'translateY(' + dy + 'px)'; ev.preventDefault();
   }, { passive: false });
   const end = () => {
-    if (!sh) return; const s = sh; sh = null; if (mode !== 'drag') return;
+    if (!sh) return; const s = sh; sh = null;
     const v = dy / Math.max(1, Date.now() - t0);
+    if (mode === 'mus'){
+      const go = Math.abs(dy) > 60 || (Math.abs(dy) > 25 && Math.abs(v) > 0.45), d = dy < 0 ? 1 : -1;
+      if (go && d < 0 && mus && mus.mi === 0){ s.style.transition = 'transform .18s ease-in'; s.style.transform = 'translateY(100%)'; setTimeout(closeModal, 170); return; }
+      if (!go || !musStep(d)){ const b = document.getElementById('mbody'); if (b){ b.style.transition = 'transform .2s ease-out, opacity .2s'; b.style.transform = ''; b.style.opacity = ''; } }
+      return;
+    }
+    if (mode !== 'drag') return;
     if (dy > 110 || (dy > 40 && v > 0.5)){ s.style.transition = 'transform .18s ease-in'; s.style.transform = 'translateY(100%)'; setTimeout(closeModal, 170); }
     else { s.style.transition = 'transform .2s ease-out'; s.style.transform = ''; }
   };
@@ -2650,7 +2708,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
   switch (a){
-    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats') loadBoot(); if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); if (st.tab === 'data' && dataView === 'prog' && !progs) loadProgs(); break;
+    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats'){ loadBoot(); loadHist().then(refreshHistPane).catch(() => {}); } if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); if (st.tab === 'data' && dataView === 'prog' && !progs) loadProgs(); break;
     case 'reload': loadBoot(); break;
     case 'start': startSession(el.dataset.d); break;
     case 'finish': openFinish(); break;
@@ -2788,6 +2846,7 @@ document.addEventListener('click', async ev => {
     }
     case 'muscle': openMuscle(+el.dataset.m); break;
     case 'mPane': { const ps = document.getElementById('mpanes'); if (ps) ps.scrollTo({ left: +el.dataset.p * ps.clientWidth, behavior: 'smooth' }); break; }
+    case 'musStep': musStep(+el.dataset.d); break;
     case 'pickProg': openProgPicker(); break;
     case 'goProgs': closeModal(); st.tab = 'data'; dataView = 'prog'; save(); render(); window.scrollTo(0, 0); if (!progs) loadProgs(); break;
     case 'setProg': {
@@ -3034,7 +3093,7 @@ setInterval(updateClocks, 1000);
 
 if (!KEY){
   document.getElementById('app').innerHTML = '<div class="msg">Åbn siden via dit personlige link (med ?k=…) én gang på denne enhed.</div>';
-} else { render(); loadBoot(); flush(); if (st.tab === 'data' && dataView === 'prog') loadProgs(); }
+} else { render(); loadBoot(); flush(); if (st.tab === 'data' && dataView === 'prog') loadProgs(); if (st.tab === 'stats') loadHist().catch(() => {}); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
