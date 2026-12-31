@@ -924,7 +924,7 @@ function renderHome(){
     (d.name === nextName ? '<i class="nxd" title="Næste"></i>' : '') + '<b>' + esc(short(d.name)) + '</b><span>' + ago(boot.lastByWorkout[d.name]) + '</span></button>').join('') +
     '<button class="dtile add" data-a="start" data-d="" aria-label="Tom træning"><b>+</b><span>tom</span></button></div>';
   homeNext = nextName;
-  h += '<div id="hday">' + homeDayHtml() + '</div>';
+  h += '<div id="hday">' + homeDayHtml() + '</div><div id="hplan">' + weekPlanHtml(homeSel) + '</div>';
   return h;
 }
 let homeNext = null;
@@ -933,15 +933,15 @@ function homeDayHtml(){
   const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0);
   return '<section class="dcard"><div class="dch"><b>' + esc(d.name) + '</b><span>' + (d.name === homeNext ? '<em>Næste</em> · ' : '') + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></div>' +
     '<ul class="dex">' + d.exercises.map(x => '<li><span>' + esc(x.name) + '</span><span>' + x.sets + '</span></li>').join('') + '</ul>' +
-    '<button class="primary dgo" data-a="start" data-d="' + esc(d.name) + '">Start · ' + d.exercises.length + ' øvelser, ' + sets + ' sæt</button></section>' +
-    weekPlanHtml(d.name);
+    '<button class="primary dgo" data-a="start" data-d="' + esc(d.name) + '">Start · ' + d.exercises.length + ' øvelser, ' + sets + ' sæt</button></section>';
 }
-// Skift dag: kortet glider ud til siden, og den nye dag glider ind fra den anden side
+// Skift dag: kun dagens kort glider ud til siden og ind igen; tabellen står stille og skifter bare markering
 function homeShow(name, dir){
   const el = document.getElementById('hday');
   if (!el || name === homeSel){ if (el){ el.style.transition = 'transform .2s ease-out, opacity .2s'; el.style.transform = ''; el.style.opacity = ''; } return; }
   const swap = () => {
     homeSel = name; el.innerHTML = homeDayHtml();
+    const pl = document.getElementById('hplan'); if (pl) pl.innerHTML = weekPlanHtml(name);
     document.querySelectorAll('.dtile[data-a="homeSel"]').forEach(b => { const on = b.dataset.d === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   };
   if (!dir){ swap(); return; }
