@@ -634,9 +634,9 @@ function makeEx(name, plan){
   const n = plan ? plan.sets : Math.max(3, last.length || 0);
   const sets = [];
   for (let i = 0; i < n; i++){
-    const ref = last[i] || last[last.length - 1];
-    // gx: sættet fandtes ikke sidste gang – feltet viser stadig det sidste sæt som forslag, men der sammenlignes ikke (+/−)
-    sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : '', gr: ref ? String(ref[1]) : '', gx: i >= last.length, done: false, id: null, tw: false, pr: false });
+    // Antal sæt følger planen; sidste gangs tal vises kun i de sæt, der også fandtes sidste gang
+    const ref = last[i];
+    sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : '', gr: ref ? String(ref[1]) : '', done: false, id: null, tw: false, pr: false });
   }
   return { uid: uid(), name, sets, open: false };
 }
@@ -891,8 +891,8 @@ function renderCard(ex, ei, total, active){
     const dis = x.done ? ' readonly' : '';
     const cls = 'set' + (x.done ? (x.pr ? ' ok pr' : ' ok') : si === nx ? ' nx' : ' wait') + (justTicked === ei + '-' + si ? ' just' : '');
     h += '<div class="' + cls + '" data-row="' + ei + '-' + si + '"><div class="n">' + (si + 1) + '</div>' +
-         '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '" placeholder="' + esc(x.gw || '') + '"' + dis + '>' + unitHtml(x.w, x.gx ? '' : x.gw, 'kg') + '</div>' +
-         '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '" placeholder="' + esc(x.gr || '') + '"' + dis + '>' + unitHtml(x.r, x.gx ? '' : x.gr, 'reps') + '</div>' +
+         '<div class="fld"><input inputmode="decimal" enterkeyhint="next" data-in="w" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.w) + '" placeholder="' + esc(x.gw || '') + '"' + dis + '>' + unitHtml(x.w, x.gw, 'kg') + '</div>' +
+         '<div class="fld"><input inputmode="numeric" enterkeyhint="done" data-in="r" data-e="' + ei + '" data-s="' + si + '" value="' + esc(x.r) + '" placeholder="' + esc(x.gr || '') + '"' + dis + '>' + unitHtml(x.r, x.gr, 'reps') + '</div>' +
          '<button class="tick" data-a="tick" data-e="' + ei + '" data-s="' + si + '">' + CHECK + '</button></div>';
   });
   h += '</div><div class="cf"><button class="small" data-a="addSet" data-e="' + ei + '">+ sæt</button>' +
@@ -2415,9 +2415,8 @@ document.addEventListener('click', async ev => {
     case 'addSet': {
       const sets = s.ex[ei].sets, prev = sets[sets.length - 1];
       const stat = boot && boot.stats[s.ex[ei].name], ref = stat && stat.last.sets[sets.length];
-      // Grå eksempel: samme sæt sidste gang, ellers det forrige sæt i dag
-      sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : prev ? (prev.w || prev.gw || '') : '', gr: ref ? String(ref[1]) : prev ? (prev.r || prev.gr || '') : '',
-                  gx: !ref, done: false, id: null, tw: false, pr: false });
+      // Grå tal kun hvis sættet også fandtes sidste gang
+      sets.push({ w: '', r: '', gw: ref ? fmtN(ref[0]) : '', gr: ref ? String(ref[1]) : '', done: false, id: null, tw: false, pr: false });
       s.ex[ei].open = true; save(); refresh([ei]); break;
     }
     case 'rmSet': {
@@ -2756,7 +2755,7 @@ document.addEventListener('input', ev => {
   if (el.dataset.in === 'w'){ set.w = el.value; set.tw = true; } else set.r = el.value;
   el.classList.remove('need');
   const sp = el.nextElementSibling;
-  if (sp){ const t = document.createElement('div'); t.innerHTML = el.dataset.in === 'w' ? unitHtml(set.w, set.gx ? '' : set.gw, 'kg') : unitHtml(set.r, set.gx ? '' : set.gr, 'reps'); sp.replaceWith(t.firstChild); }
+  if (sp){ const t = document.createElement('div'); t.innerHTML = el.dataset.in === 'w' ? unitHtml(set.w, set.gw, 'kg') : unitHtml(set.r, set.gr, 'reps'); sp.replaceWith(t.firstChild); }
   save();
 });
 document.addEventListener('visibilitychange', () => {
