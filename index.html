@@ -588,34 +588,44 @@
   .fin .wdate{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
   .fin .wdate.show{position:static;width:100%;height:auto;opacity:1;pointer-events:auto;margin:0 0 12px}
 
-  .hero{margin-top:14px;padding:18px 16px 16px;border-radius:22px;border:1px solid #2c4472;background:linear-gradient(165deg,#17233d 0%,var(--card) 70%)}
-  .hk{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
-  .hk .nx{color:#9cc0ff;font-weight:700}
-  .hero h2{margin:4px 0 10px;font-size:26px;line-height:1.1;font-weight:780}
-  .hl{list-style:none;margin:0;padding:0}
-  .hl li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #ffffff10;font-size:15px}
-  .hl li:first-child{border-top:0}
-  .hl li span:last-child{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .hstart{margin-top:14px}
-  .sech{margin:24px 4px 8px;font-size:15px;font-weight:700}
-  .odays{padding:2px 14px}
-  .oday{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t g" "e g";column-gap:12px;align-items:center;width:100%;padding:12px 0;text-align:left;border-top:1px solid var(--line)}
-  .oday:first-child{border-top:0}
-  .oday .ot{grid-area:t;display:flex;align-items:baseline;gap:8px;min-width:0}
-  .oday .ot b{font-size:16px;white-space:nowrap}
-  .oday .ot span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .oday .oe{grid-area:e;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-  .oday .og{grid-area:g;height:36px;padding:0 14px;border-radius:11px;background:var(--card2);color:#9cc0ff;font-weight:700;font-size:14px;display:flex;align-items:center}
-  .wplan{padding:8px 12px 10px}
-  .wpr{display:grid;gap:4px;align-items:center;padding:2px 0}
-  .wph{font-size:11.5px;color:var(--dim);font-weight:650;text-align:center;padding-bottom:4px}
-  .wpr .wn{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wpr .hmc{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-  .wpr .hmc.q0{background:var(--card2)}
-  .wpr .wt{text-align:right;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-  .wpr .wf{text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .wpr .z{color:var(--dim);font-weight:500}
   .emptyb{display:block;width:100%;margin:18px 0 4px;height:48px;border-radius:14px;border:1px dashed var(--line);color:var(--muted);font-size:15px;font-weight:600}
+
+  body.home .app{padding-bottom:64px}
+  .htop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 10px}
+  .htop > div{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .htop h1{font-size:26px}
+  .htop .sync{margin-top:0;white-space:nowrap}
+  .htop .progpick{margin-top:0;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dtiles{display:grid;gap:6px}
+  .dtile{position:relative;height:48px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .dtile b{font-size:18px;line-height:1.1;font-weight:780;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+  .dtile span{font-size:11.5px;color:var(--muted)}
+  .dtile.on{background:#17233d;border-color:#4f8cff;box-shadow:inset 0 0 0 1px #4f8cff}
+  .dtile.add{border-style:dashed;background:none} .dtile.add b{color:var(--muted);font-weight:500}
+  .nxd{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#4f8cff}
+  .dcard{margin-top:8px;padding:10px 14px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+  .dch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .dch b{font-size:18px;font-weight:760;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dch span{font-size:12.5px;color:var(--muted);white-space:nowrap} .dch em{font-style:normal;color:#9cc0ff;font-weight:700}
+  .dex{list-style:none;margin:4px 0 0;padding:0}
+  .dex li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px;line-height:1.25;border-top:1px solid #ffffff0d}
+  .dex li:first-child{border-top:0}
+  .dex li span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dex li span:last-child{color:var(--muted);font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
+  .dgo{margin-top:8px;height:44px}
+  .wplan2{margin-top:8px;padding:8px 14px 8px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+  .wph2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+  .wph2 b{font-size:14px} .wph2 span{font-size:11.5px;color:var(--dim)}
+  .wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+  .wc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px;height:19px;font-size:13px}
+  .wc .wn{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wc.hit .wn{color:var(--text)}
+  .wc .ws{font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)} .wc.hit .ws{color:var(--text)}
+  .wd2{display:flex;gap:3px}
+  .wd2 i{width:7px;height:7px;border-radius:50%;background:var(--card3)}
+  .wd2 i.f{background:#4f8cff}
+  .wd2 i.s.f{background:#e3ecff}
+  .wd2 i.s:not(.f){box-shadow:inset 0 0 0 1.2px #9cc0ff}
 </style>
 </head>
 <body>
@@ -875,6 +885,7 @@ function renderInner(){
   if (st.tab === 'data'){ app.innerHTML = renderData(); if (draft && dataView === 'prog') attachStick(); }
   else if (st.tab === 'stats') app.innerHTML = renderStats();
   else app.innerHTML = st.session ? renderSession() : renderHome();
+  document.body.classList.toggle('home', st.tab === 'train' && !st.session);
   justTicked = null;
   renderBar(); renderSync();
 }
@@ -888,45 +899,45 @@ function renderSync(){
 }
 function tile(v, l, hl){ return '<div class="tile' + (hl ? ' hl' : '') + '"><div class="v">' + esc(v) + '</div><div class="l">' + esc(l) + '</div></div>'; }
 
+// Træning uden et aktivt pas – alt skal kunne ses uden at rulle:
+// dagene som små felter (næste er valgt), den valgte dags øvelser med Start, og ugen i programmet pr. muskel.
+let homeSel = null;
 function renderHome(){
-  // Næste dag = den der er længst siden
   let nextName = null, nextAgo = -1;
   boot.days.forEach(d => { const a = daysAgo(boot.lastByWorkout[d.name]); const v = a == null ? 9999 : a; if (v > nextAgo){ nextAgo = v; nextName = d.name; } });
+  if (!boot.days.some(d => d.name === homeSel)) homeSel = nextName;
   const ps = boot.programs || {};
-  let h = '<div class="top"><div><h1>Træning</h1>' + syncHtml() +
+  let h = '<div class="htop"><div><h1>Træning</h1>' + syncHtml() + '</div>' +
     (ps.active ? '<button class="progpick" data-a="pickProg">' + esc(ps.active) +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '') +
-    '</div></div>';
-  // Næste pas fylder mest: øvelserne med sæt og en stor startknap. De andre dage står som korte rækker.
-  const nd = boot.days.find(d => d.name === nextName);
-  if (nd){
-    const sets = nd.exercises.reduce((a, e) => a + e.sets, 0);
-    h += '<section class="hero"><div class="hk"><span class="nx">Næste pas</span><span>' + esc(agoTxt(boot.lastByWorkout[nd.name])) + '</span></div>' +
-      '<h2>' + esc(nd.name) + '</h2><ul class="hl">' + nd.exercises.map(e => '<li><span>' + esc(e.name) + '</span><span>' + e.sets + ' sæt</span></li>').join('') + '</ul>' +
-      '<button class="primary hstart" data-a="start" data-d="' + esc(nd.name) + '">Start · ' + nd.exercises.length + ' øvelser, ' + sets + ' sæt</button></section>';
-  }
-  const others = boot.days.filter(d => d !== nd);
-  if (others.length){
-    h += '<div class="sech">Andre dage</div><div class="panel odays">' + others.map(d => {
-      return '<button class="oday" data-a="start" data-d="' + esc(d.name) + '"><span class="ot"><b>' + esc(d.name) + '</b><span>' + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></span>' +
-        '<span class="oe">' + d.exercises.map(e => esc(e.name)).join(' · ') + '</span><span class="og">Start</span></button>';
-    }).join('') + '</div>';
-  }
-  h += weekPlanHtml();
-  h += '<button class="emptyb" data-a="start" data-d="">+ Tom træning</button>';
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>' : '') + '</div>';
+  if (!boot.days.length) return h + '<button class="emptyb" data-a="start" data-d="">+ Tom træning</button>';
+  // Fælles start på navnene (fx "FULLBODY ") skæres af felterne
+  const names = boot.days.map(d => d.name);
+  let pre = names.length > 1 ? names.reduce((a, n) => { let i = 0; while (i < a.length && a[i] === n[i]) i++; return a.slice(0, i); }) : '';
+  pre = pre.slice(0, pre.lastIndexOf(' ') + 1);
+  const short = n => (pre && n.startsWith(pre) ? n.slice(pre.length) : n) || n;
+  const ago = k => { const d = daysAgo(k); return d == null ? 'aldrig' : d === 0 ? 'i dag' : d === 1 ? 'i går' : d + ' d'; };
+  h += '<div class="dtiles" style="grid-template-columns:repeat(' + (boot.days.length + 1) + ',minmax(0,1fr))">' + boot.days.map(d =>
+    '<button class="dtile' + (d.name === homeSel ? ' on' : '') + '" data-a="homeSel" data-d="' + esc(d.name) + '" aria-pressed="' + (d.name === homeSel) + '">' +
+    (d.name === nextName ? '<i class="nxd" title="Næste"></i>' : '') + '<b>' + esc(short(d.name)) + '</b><span>' + ago(boot.lastByWorkout[d.name]) + '</span></button>').join('') +
+    '<button class="dtile add" data-a="start" data-d="" aria-label="Tom træning"><b>+</b><span>tom</span></button></div>';
+  const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0);
+  h += '<section class="dcard"><div class="dch"><b>' + esc(d.name) + '</b><span>' + (d.name === nextName ? '<em>Næste</em> · ' : '') + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></div>' +
+    '<ul class="dex">' + d.exercises.map(x => '<li><span>' + esc(x.name) + '</span><span>' + x.sets + '</span></li>').join('') + '</ul>' +
+    '<button class="primary dgo" data-a="start" data-d="' + esc(d.name) + '">Start · ' + d.exercises.length + ' øvelser, ' + sets + ' sæt</button></section>';
+  h += weekPlanHtml(d.name);
   return h;
 }
-// Programmet pr. uge: sæt pr. muskel på hver dag (farvet som i redigeringen), i alt og antal dage
-function weekPlanHtml(){
-  if (!boot.days.length) return '';
+// Ugen i programmet: sæt pr. muskel i alt og en prik pr. dag (fyldt = musklen trænes den dag). Den valgte dag har ring,
+// og muskler der ikke rammes den dag er dæmpede.
+function weekPlanHtml(sel){
   const days = boot.days.map((d, i) => Object.assign({ _id: 'd' + i }, d)), rows = draftMuscles(days);
-  const nums = boot.days.map(d => { const m = d.name.match(/(\d+)\s*$/); return m ? m[1] : d.name.slice(0, 2); });
-  const cols = '88px repeat(' + days.length + ',minmax(0,1fr)) 34px 30px';
-  return '<div class="sech">Ugen i programmet</div><div class="panel wplan"><div class="wpr wph" style="grid-template-columns:' + cols + '"><span></span>' +
-    nums.map(n => '<span>' + esc(n) + '</span>').join('') + '<span>sæt</span><span>dage</span></div>' +
-    rows.map(r => '<div class="wpr" style="grid-template-columns:' + cols + '"><span class="wn">' + esc(r.name) + '</span>' +
-      days.map(d => { const v = r.by[d._id] || 0; return '<span class="hmc q' + hmLevel(v) + '">' + (v ? half(v) : '') + '</span>'; }).join('') +
-      '<span class="wt' + (r.sets ? '' : ' z') + '">' + half(r.sets) + '</span><span class="wf' + (r.freq ? '' : ' z') + '">' + r.freq + '×</span></div>').join('') + '</div>';
+  const si = boot.days.findIndex(d => d.name === sel);
+  return '<section class="wplan2"><div class="wph2"><b>Ugen i programmet</b><span>sæt · dage</span></div><div class="wgrid">' + rows.map(r => {
+    const on = si >= 0 && (r.by['d' + si] || 0) > 0;
+    return '<div class="wc' + (on ? ' hit' : '') + '"><span class="wn">' + esc(r.name) + '</span><span class="ws">' + half(r.sets) + '</span><span class="wd2">' +
+      days.map((x, i) => '<i class="' + ((r.by[x._id] || 0) > 0 ? 'f' : '') + (i === si ? ' s' : '') + '"></i>').join('') + '</span></div>';
+  }).join('') + '</div></section>';
 }
 
 function renderSession(){
@@ -2960,6 +2971,7 @@ document.addEventListener('click', async ev => {
     case 'mPane': { const ps = document.getElementById('mpanes'); if (ps) ps.scrollTo({ left: +el.dataset.p * ps.clientWidth, behavior: 'smooth' }); break; }
     case 'musStep': musStep(+el.dataset.d); break;
     case 'pickProg': openProgPicker(); break;
+    case 'homeSel': homeSel = el.dataset.d; render(); break;
     case 'goProgs': closeModal(); st.tab = 'data'; dataView = 'prog'; save(); render(); window.scrollTo(0, 0); if (!progs) loadProgs(); break;
     case 'setProg': {
       const n = el.dataset.n; if (n === (boot.programs || {}).active){ closeModal(); break; }
