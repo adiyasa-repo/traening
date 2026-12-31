@@ -566,15 +566,13 @@
   .mo.ny::before{content:'';position:absolute;left:-2px;top:0;bottom:26px;border-left:1px dashed #2c3a4f}
   .months:not(.few) .mo .x{white-space:nowrap;overflow:visible}
 
-  .mpanel{padding:2px 16px}
-  .mpanel .mrow{grid-template-columns:minmax(0,6.6em) minmax(0,1fr) 4em;gap:14px;padding:9px 0;border-top:1px solid var(--line)}
-  .mpanel .mrow:first-child{border-top:0}
-  .mrow .nm{font-size:15px;font-weight:620}
-  .mrow .val{font-size:14px}
-  .mrow .val span{color:var(--dim)}
-  .pb{height:7px;border-radius:4px;background:var(--card3);overflow:hidden}
-  .pb i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
-  .pb.full i{background:linear-gradient(90deg,#6aa0ff,#9a84ff)}
+
+  .mpanel{padding:2px 14px 6px;margin-top:14px}
+  .mph{display:grid;grid-template-columns:92px 1fr 48px;gap:10px;align-items:end;padding:12px 0 8px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+  .mph .t{font-size:15px;font-weight:700}
+  .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;font-weight:650;color:var(--dim)}
+  .wd .td{color:var(--text)}
+  .mph .u{text-align:right;font-size:12px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -1002,13 +1000,16 @@ function renderStats(){
       '<div class="ks">' + trained + (trained === 1 ? ' dag' : ' dage') + ' · ' + fmtN(t.volume7T || 0) + ' t</div></div>' +
     weightCard() + '</div>';
   // Musklerne – hele bredden
-  // Én linje pr. muskel: navn, en bjælke mod ugens mål og tallet. Tryk for at se udviklingen.
-  h += '<div class="mhead"><span>Muskler de sidste 7 dage</span><span>sæt af mål</span></div><div class="panel mpanel">';
+  // Musklerne: overskriften sidder i panelet, og ugedagene står over prikkerne, så man kan se hvilke dage musklen er trænet
+  const WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'], today = new Date();
+  const wd = [0, 1, 2, 3, 4, 5, 6].map(i => WD[new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i).getDay()]);
+  h += '<div class="panel mpanel"><div class="mph"><span class="t">Muskler</span><div class="wd" aria-label="De sidste 7 dage">' +
+       wd.map((l, i) => '<span' + (i === 6 ? ' class="td"' : '') + '>' + l + '</span>').join('') + '</div><span class="u">sæt</span></div>';
   o.muscles.forEach((m, mi) => {
-    const w = Math.round(m.week * 10) / 10, tg = m.target || 0, pct = tg ? Math.min(100, w / tg * 100) : (w ? 100 : 0);
-    h += '<button class="frow mrow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div>' +
-         '<div class="pb' + (tg && w >= tg ? ' full' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
-         '<div class="val"><b>' + fmtN(w) + '</b>' + (tg ? '<span> / ' + fmtN(tg) + '</span>' : '') + '</div></button>';
+    const days = m.days || [];
+    h += '<button class="frow" data-a="muscle" data-m="' + mi + '"><div class="nm">' + esc(m.name) + '</div><div class="dots">' +
+         [0, 1, 2, 3, 4, 5, 6].map(i => '<i' + (days[i] > 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
+         '<div class="val"><b>' + fmtN(Math.round(m.week * 10) / 10) + '</b>/' + fmtN(m.target) + '</div></button>';
   });
   h += '</div>';
   h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
