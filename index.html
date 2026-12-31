@@ -534,17 +534,28 @@
   .mpane{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 2px}
   .mpane h2 .h2s{font-size:12.5px;font-weight:600;color:var(--dim);margin-left:4px}
   .legend .pct{color:var(--text);font-size:14px}
-  .hhead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-  .hhead div{padding:12px;border-radius:14px;background:var(--card2)}
+  .hhead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+  .hhead div{padding:10px 12px;border-radius:14px;background:var(--card2)}
   .hhead b{display:block;font-size:24px;font-weight:780;font-variant-numeric:tabular-nums}
   .hhead span{font-size:12.5px;color:var(--muted)}
-  .months{display:flex;align-items:flex-end;gap:3px;height:130px;padding-top:16px}
+  .months{display:flex;align-items:flex-end;gap:3px;height:112px;padding-top:8px}
   .mo{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
   .mo .b{width:100%;border-radius:4px 4px 2px 2px;background:var(--card3);min-height:2px}
   .mo.now .b{background:linear-gradient(180deg,var(--accent),var(--accent2))}
   .mo .c{font-size:10px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
   .mo .x{font-size:10px;line-height:1.1;color:var(--dim);text-align:center;height:22px}
   .hline{width:100%;height:auto;display:block;margin-top:6px}
+
+  .sheet::before{content:'';display:block;flex:none;width:38px;height:5px;border-radius:3px;background:#3a4556;margin:8px auto 0}
+  .mfin{padding-top:6px}
+  .mhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .mhead h3{margin:0}
+  .mpane h2{margin:16px 2px 4px;font-size:15px}
+  .mpane .legend{margin-top:4px}
+  .months.few{gap:8px}
+  .months.few .mo .c{font-size:12px;color:var(--text)}
+  .months.few .mo .b{border-radius:7px 7px 3px 3px}
+  .months.few .mo .x{font-size:11px}
 </style>
 </head>
 <body>
@@ -1046,34 +1057,39 @@ function spark(a){
     '<path d="M' + X(last[0]).toFixed(1) + ' ' + Y(last[1]).toFixed(1) + 'h0" stroke="#eef1f5" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
 }
 const pctTxt = c => (c > 0 ? '+' : c < 0 ? '−' : '±') + fmtN(Math.abs(Math.round(c * 10) / 10)) + ' %';
-// Muskel i Oversigt: to sider, man kan swipe mellem – de sidste 8 uger og hele historikken
+// Muskel i Oversigt: to sider med samme opbygning, man kan swipe mellem – de sidste 8 uger og hele historikken.
+// Alt skal kunne ses uden at rulle; arket lukkes med Luk, et tryk udenfor eller ved at trække det ned.
 function openMuscle(mi){
   const m = boot.overview.muscles[mi]; if (!m) return;
-  const wk = m.weeks || [], wmax = Math.max(1, ...wk);
-  let bars = '<div class="weeks">';
-  wk.forEach((v, i) => {
-    bars += '<div class="wk' + (i === 7 ? ' now' : '') + '"><div class="c">' + fmtN(Math.round(v * 10) / 10) + '</div><div class="b" style="height:' + (v / wmax * 100) + '%"></div><div class="x">' + (i === 7 ? 'nu' : '-' + (7 - i)) + '</div></div>';
-  });
-  bars += '</div>';
-  const c = trendChange(m.strength);
+  const wk = m.weeks || [], s = m.strength || [], f = s.find(v => v !== null && v !== undefined);
+  const rows = wk.map((v, i) => ({ label: i === 7 ? 'nu' : '−' + (7 - i), wk: v, s: s[i] === null || s[i] === undefined ? null : s[i] - f }));
+  const p1 = periodPane({ rows, chg: trendChange(s), chgTxt: 'styrke de sidste 2 måneder', avg: wk.reduce((a, v) => a + v, 0) / 8, sub: 'hver søjle er 7 dage', note: '' });
   document.getElementById('modal').innerHTML =
-    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin">' +
-    '<h3>' + esc(m.name) + '</h3>' +
+    '<div class="modal" data-a="closeModal"><div class="sheet"><div class="fin mfin">' +
+    '<div class="mhead"><h3>' + esc(m.name) + '</h3><button class="btn" data-a="closeModal">Luk</button></div>' +
     '<div class="mtabs" role="tablist"><button role="tab" data-a="mPane" data-p="0" aria-selected="true">Sidste 8 uger</button><button role="tab" data-a="mPane" data-p="1" aria-selected="false">Siden start</button></div>' +
-    '<div class="mpanes" id="mpanes">' +
-      '<section class="mpane" aria-label="Sidste 8 uger"><h2>Sæt pr. uge</h2>' + bars +
-        '<h2>Styrke</h2>' + spark(m.strength).replace('class="spark"', 'class="spark" style="height:70px"') +
-        '<div class="legend">' + (c === null ? 'For lidt data endnu – en øvelse skal være lavet mindst to gange.' : '<b class="pct">' + pctTxt(c) + '</b> de sidste 2 måneder') + '</div></section>' +
-      '<section class="mpane" id="mHist" aria-label="Siden start"><div class="msg">Henter din historik…</div></section>' +
-    '</div>' +
-    '<button class="secondary" data-a="closeModal">Luk</button></div></div></div>';
+    '<div class="mpanes" id="mpanes"><section class="mpane" aria-label="Sidste 8 uger">' + p1 + '</section>' +
+    '<section class="mpane" id="mHist" aria-label="Siden start"><div class="msg">Henter din historik…</div></section></div>' +
+    '</div></div></div>';
   const ps = document.getElementById('mpanes');
   ps.addEventListener('scroll', () => {
     const i = Math.round(ps.scrollLeft / Math.max(1, ps.clientWidth));
     document.querySelectorAll('.mtabs [data-p]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.p === i)));
   }, { passive: true });
-  loadHist().then(s => { const el = document.getElementById('mHist'); if (el) el.innerHTML = histPane(m.name, s); })
+  loadHist().then(ss => { const el = document.getElementById('mHist'); if (el) el.innerHTML = histPane(m.name, ss); })
     .catch(() => { const el = document.getElementById('mHist'); if (el) el.innerHTML = '<div class="msg">Kunne ikke hente historikken – prøv igen, når der er forbindelse.</div>'; });
+}
+// Én side: to nøgletal, sæt pr. uge som søjler og styrken som en linje under samme søjler
+function periodPane(o){
+  const mx = Math.max(1, ...o.rows.map(r => r.wk)), few = o.rows.length <= 10;
+  const val = v => !v ? '' : few ? fmtN(Math.round(v * 10) / 10) : String(Math.round(v));
+  return '<div class="hhead"><div><b>' + (o.chg === null ? '–' : pctTxt(o.chg)) + '</b><span>' + esc(o.chgTxt) + '</span></div>' +
+    '<div><b>' + fmtN(Math.round(o.avg * 10) / 10) + '</b><span>sæt pr. uge i snit</span></div></div>' +
+    '<h2>Sæt pr. uge <span class="h2s">' + esc(o.sub) + '</span></h2>' +
+    '<div class="months' + (few ? ' few' : '') + '">' + o.rows.map((r, i) =>
+      '<div class="mo' + (i === o.rows.length - 1 ? ' now' : '') + '"><div class="c">' + val(r.wk) + '</div>' +
+      '<div class="b" style="height:calc((100% - 46px) * ' + (r.wk / mx).toFixed(3) + ')"></div><div class="x">' + r.label + '</div></div>').join('') + '</div>' +
+    '<h2>Styrke</h2>' + histLine(o.rows) + (o.note ? '<div class="legend">' + o.note + '</div>' : '');
 }
 // Hele loggen hentes én gang pr. åbning af appen (eller igen efter et nyt pas) og holdes i hukommelsen
 let histCache = null;
@@ -1129,36 +1145,32 @@ function histSeries(M, sessions){
       Object.entries(d.best).forEach(([ex, b]) => { if (base[ex] === undefined){ base[ex] = b.e; anchor[ex] = lvl; } });
       s = (Math.exp(lvl) - 1) * 100;
     }
-    return { k, label: MDA[mo - 1], y, wk, s };
+    return { k, label: MDA[mo - 1], y, wk, s, sets: d ? d.sets : 0 };
   });
   return { first, rows };
 }
 function histPane(M, sessions){
   const H = histSeries(M, sessions);
   if (!H || !H.rows.some(r => r.wk)) return '<div class="msg">Ingen sæt for ' + esc(M) + ' endnu.</div>';
-  const rows = H.rows, mx = Math.max(1, ...rows.map(r => r.wk)), sv = rows.filter(r => r.s !== null);
-  const avg = rows.filter(r => r.wk).reduce((a, r) => a + r.wk, 0) / Math.max(1, rows.filter(r => r.wk).length);
-  let h = '<div class="hhead"><div><b>' + (sv.length > 1 ? pctTxt(sv[sv.length - 1].s) : '–') + '</b><span>stærkere siden ' + MDA[+H.first.slice(5, 7) - 1] + ' ' + H.first.slice(0, 4) + '</span></div>' +
-          '<div><b>' + fmtN(Math.round(avg * 10) / 10) + '</b><span>sæt pr. uge i snit</span></div></div>';
-  h += '<h2>Sæt pr. uge <span class="h2s">snit pr. måned</span></h2><div class="months">' + rows.map((r, i) =>
-    '<div class="mo' + (i === rows.length - 1 ? ' now' : '') + '" title="' + r.label + ' ' + r.y + ': ' + fmtN(Math.round(r.wk * 10) / 10) + ' sæt pr. uge">' +
-    '<div class="c">' + (r.wk ? Math.round(r.wk) : '') + '</div><div class="b" style="height:calc((100% - 46px) * ' + (r.wk / mx).toFixed(3) + ')"></div>' +
-    '<div class="x">' + (r.label === 'jan' || i === 0 ? r.label + '<br>' + String(r.y).slice(2) : r.label.charAt(0)) + '</div></div>').join('') + '</div>';
-  h += '<h2>Styrke siden start</h2>' + histLine(rows);
-  h += '<div class="legend">Dit bedste sæt (e1RM) i hver øvelse pr. måned, sammenlignet med din første måned med øvelsen. Nye øvelser starter på musklens niveau, da du tog dem ind. Én øvelse kan højst flytte tallet ±50 %.</div>';
-  return h;
+  const rows = H.rows.map((r, i) => Object.assign({}, r, { label: r.label === 'jan' || i === 0 ? r.label + '<br>' + String(r.y).slice(2) : r.label.charAt(0) }));
+  const sv = rows.filter(r => r.s !== null), total = H.rows.reduce((a, r) => a + r.sets, 0);
+  const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5;
+  const weeks = Math.max(1, (t(dkToday()) - t(H.first) + 1) / 7);
+  return periodPane({ rows, chg: sv.length > 1 ? sv[sv.length - 1].s : null, chgTxt: 'stærkere siden ' + MDA[+H.first.slice(5, 7) - 1] + ' ' + H.first.slice(0, 4),
+    avg: total / weeks, sub: 'snit pr. måned',
+    note: 'Styrke: dit bedste sæt i hver øvelse pr. måned mod din første måned med den. Én øvelse kan højst flytte ±50 %.' });
 }
 function histLine(rows){
   const pts = rows.map((r, i) => [i, r.s]).filter(p => p[1] !== null);
-  if (pts.length < 2) return '<div class="msg" style="padding:14px 0">For lidt data endnu.</div>';
+  if (pts.length < 2) return '<div class="msg" style="padding:14px 0">For lidt data endnu – en øvelse skal være lavet mindst to gange.</div>';
   // Punkterne står under månedens søjle ovenfor
-  const W = 320, Hh = 130, vs = pts.map(p => p[1]);
+  const W = 320, Hh = 96, vs = pts.map(p => p[1]);
   const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), pad = Math.max(2, (hi - lo) * 0.12);
   const X = i => (i + 0.5) / rows.length * W, Y = v => 18 + (hi + pad - v) / (hi - lo + 2 * pad) * (Hh - 26);
   const last = pts[pts.length - 1];
   return '<svg class="hline" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Styrke i procent siden start">' +
     '<line x1="0" x2="' + W + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#2c3a4f" stroke-dasharray="3 4"/>' +
-    '<text x="2" y="' + (Y(0) - 5).toFixed(1) + '" fill="#5d6878" font-size="10">0 %</text>' +
+    '<text x="' + (W - 2) + '" y="' + Math.min(Hh - 2, Y(0) + 12).toFixed(1) + '" text-anchor="end" fill="#5d6878" font-size="10">0 %</text>' +
     '<path d="' + pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ') + '" fill="none" stroke="#7aa7ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
     pts.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="2.6" fill="#7aa7ff"/>').join('') +
     '<circle cx="' + X(last[0]).toFixed(1) + '" cy="' + Y(last[1]).toFixed(1) + '" r="4.5" fill="#eef1f5"/>' +
@@ -2602,6 +2614,35 @@ function showNewForm(){
     '<button class="primary" data-a="saveEx">Opret og tilføj</button></div>';
 }
 function closeModal(){ pk = null; document.getElementById('modal').innerHTML = ''; }
+
+// Træk et ark nedad for at lukke det (kun når indholdet under fingeren er rullet helt op)
+(() => {
+  let sh = null, y0 = 0, x0 = 0, dy = 0, t0 = 0, mode = '';
+  const scrolled = (el, stop) => { for (let e = el; e && e !== stop.parentNode; e = e.parentNode) if (e.scrollTop > 0) return true; return false; };
+  document.addEventListener('touchstart', ev => {
+    const s = ev.target.closest && ev.target.closest('.sheet');
+    if (!s || ev.touches.length !== 1 || ev.target.closest('textarea,select') || scrolled(ev.target, s)) return;
+    sh = s; y0 = ev.touches[0].clientY; x0 = ev.touches[0].clientX; dy = 0; t0 = Date.now(); mode = '';
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    if (!sh) return;
+    const t = ev.touches[0], ddy = t.clientY - y0, ddx = t.clientX - x0;
+    if (!mode){
+      if (Math.abs(ddy) < 8 && Math.abs(ddx) < 8) return;
+      mode = ddy > 0 && Math.abs(ddy) > Math.abs(ddx) * 1.2 ? 'drag' : 'no';
+      if (mode === 'drag') sh.style.transition = 'none';
+    }
+    if (mode !== 'drag') return;
+    dy = Math.max(0, ddy); sh.style.transform = 'translateY(' + dy + 'px)'; ev.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (!sh) return; const s = sh; sh = null; if (mode !== 'drag') return;
+    const v = dy / Math.max(1, Date.now() - t0);
+    if (dy > 110 || (dy > 40 && v > 0.5)){ s.style.transition = 'transform .18s ease-in'; s.style.transform = 'translateY(100%)'; setTimeout(closeModal, 170); }
+    else { s.style.transition = 'transform .2s ease-out'; s.style.transform = ''; }
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
 
 // ---------- events ----------
 document.addEventListener('click', async ev => {
