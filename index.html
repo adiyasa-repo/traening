@@ -628,6 +628,17 @@
   .wd2 i.f{background:#4f8cff}
   .wd2 i.s.f{background:#2453b8}
   .wd2 b{text-align:center;font-size:10px;font-weight:650;color:var(--dim)} .wd2 b.s{color:var(--text)}
+
+  body.stats .app{padding-bottom:64px}
+  .stot{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.stats .duo{margin-bottom:0}
+  body.stats .kcard{min-height:0;padding:10px 12px 9px}
+  body.stats .kv b{font-size:28px}
+  body.stats .kstrip{margin:9px 0 7px} body.stats .kstrip i{height:12px}
+  body.stats .kspark{margin:6px 0 4px}
+  body.stats .mpanel{margin-top:8px;padding:0 14px 4px}
+  body.stats .mph{padding:9px 0 6px}
+  body.stats .mpanel .frow{padding:4px 0}
 </style>
 </head>
 <body>
@@ -888,6 +899,7 @@ function renderInner(){
   else if (st.tab === 'stats') app.innerHTML = renderStats();
   else app.innerHTML = st.session ? renderSession() : renderHome();
   document.body.classList.toggle('home', st.tab === 'train' && !st.session);
+  document.body.classList.toggle('stats', st.tab === 'stats');
   justTicked = null;
   renderBar(); renderSync();
 }
@@ -1114,7 +1126,8 @@ function renderStats(){
   if (!o) return '<div class="top"><div><h1>Oversigt</h1></div></div><div class="msg">Ingen data endnu</div>';
   const t = o.totals, n = x => Number(x || 0).toLocaleString('da-DK');
   const d7 = t.days7 || [], trained = d7.filter(Boolean).length;
-  let h = '<div class="top"><div><h1>Oversigt</h1></div></div>';
+  // Alt på én skærm: titel med totaler, de to kort og musklerne
+  let h = '<div class="htop"><div><h1>Oversigt</h1><span class="stot">' + n(t.sessions) + ' pas · ' + n(t.sets) + ' sæt · ' + fmtN(t.volumeT) + ' t</span></div></div>';
   // To kort side om side: denne uge og vægt
   h += '<div class="duo">' +
     '<div class="kcard"><div class="kv"><b>' + n(t.sets7) + '</b><span>sæt</span></div>' +
@@ -1134,7 +1147,6 @@ function renderStats(){
          '<div class="val"><b>' + fmtN(Math.round(m.week * 10) / 10) + '</b>/' + fmtN(m.target) + '</div></button>';
   });
   h += '</div>';
-  h += '<div class="totals">I alt ' + n(t.sessions) + ' træningspas, ' + n(t.sets) + ' sæt og ' + fmtN(t.volumeT) + ' t løftet</div>';
   return h;
 }
 // Vægtkort: seneste vægt, ændring og en lille kurve over de sidste 6 måneder
@@ -1160,7 +1172,7 @@ function weightCard(){
           '" fill="none" stroke="#7aa7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
   }
   return '<div class="kcard kw">' + add + '<div class="kv"><b>' + fmtN(last[1]) + '</b><span>kg</span></div>' + svg +
-    '<div class="ks">' + (chg === null ? 'Vej dig et par gange mere' : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på 4 uger') + '</div></div>';
+    '<div class="ks">' + (chg === null ? 'Vej dig oftere' : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på 4 uger') + '</div></div>';
 }
 // Vejning: sidste vægt står klar, så det oftest kun er et par tryk på − / +. Tryk på tallet for at skrive det.
 function openWeighIn(){
