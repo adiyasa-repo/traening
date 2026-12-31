@@ -573,6 +573,20 @@
   .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;font-weight:650;color:var(--dim)}
   .wd .td{color:var(--text)}
   .mph .u{text-align:right;font-size:12px;color:var(--dim)}
+
+  .wscale{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:10px;margin:22px 0 6px}
+  .wstep{height:64px;border-radius:20px;background:var(--card2);font-size:30px;font-weight:500;color:var(--text);display:flex;align-items:center;justify-content:center}
+  .wstep:active{background:var(--card3)}
+  .wval{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:0;cursor:text}
+  .fin .wval input{width:4.2ch;margin:0;padding:0;border:0;background:none;text-align:right;font-size:52px;font-weight:780;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text);height:auto}
+  .fin .wval input:focus{outline:none;box-shadow:none}
+  .wval span{font-size:20px;font-weight:650;color:var(--muted)}
+  .wdelta{text-align:center;font-size:14px;color:var(--muted);min-height:20px}
+  .wdays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:20px 0 14px}
+  .wdays button{height:42px;border-radius:12px;background:var(--card2);font-size:14.5px;font-weight:650;color:var(--muted)}
+  .wdays button[aria-pressed=true]{background:var(--card3);color:var(--text);box-shadow:inset 0 0 0 1.5px #4f8cff80}
+  .fin .wdate{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .fin .wdate.show{position:static;width:100%;height:auto;opacity:1;pointer-events:auto;margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -1040,13 +1054,45 @@ function weightCard(){
   return '<div class="kcard kw">' + add + '<div class="kv"><b>' + fmtN(last[1]) + '</b><span>kg</span></div>' + svg +
     '<div class="ks">' + (chg === null ? 'Vej dig et par gange mere' : (chg > 0 ? '+' : chg < 0 ? '−' : '±') + fmtN(Math.abs(chg)) + ' kg på 4 uger') + '</div></div>';
 }
+// Vejning: sidste vægt står klar, så det oftest kun er et par tryk på − / +. Tryk på tallet for at skrive det.
 function openWeighIn(){
   const s = (boot.body && boot.body.series) || [], last = s[s.length - 1];
-  modal('<h3>Vej dig</h3><div class="sub">' + (last ? 'Sidst ' + fmtN(last[1]) + ' kg den ' + shortDate(last[0]) : 'Første vejning') + '</div>' +
-    '<label>Dato</label><input type="date" id="bDate" value="' + dkToday() + '" max="' + dkToday() + '">' +
-    '<label>Vægt (kg)</label><input id="bW" inputmode="decimal" placeholder="' + (last ? fmtN(last[1]) : '') + '" autocomplete="off">' +
-    '<button class="primary" data-a="saveWeight">Gem vægt</button><button class="secondary" data-a="closeModal">Luk</button>');
-  setTimeout(() => { const i = document.getElementById('bW'); if (i) i.focus(); }, 60);
+  const t = dkToday(), y = dkShift(t, -1);
+  modal('<div class="mtop"><div class="grow"><h3>Vej dig</h3></div><button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<div class="wscale">' +
+      '<button class="wstep" data-a="wStep" data-d="-1" aria-label="0,1 kg mindre">−</button>' +
+      '<label class="wval"><input id="bW" inputmode="decimal" autocomplete="off" aria-label="Vægt i kg" value="' + (last ? fmtN(last[1]) : '') + '" placeholder="0,0"><span>kg</span></label>' +
+      '<button class="wstep" data-a="wStep" data-d="1" aria-label="0,1 kg mere">+</button>' +
+    '</div>' +
+    '<div class="wdelta" id="wDelta"></div>' +
+    '<div class="wdays" role="group" aria-label="Dag">' +
+      '<button data-a="wDay" data-v="' + t + '" aria-pressed="true">I dag</button>' +
+      '<button data-a="wDay" data-v="' + y + '" aria-pressed="false">I går</button>' +
+      '<button data-a="wDay" data-v="" aria-pressed="false" id="wOther">Anden dag</button>' +
+    '</div>' +
+    '<input type="date" id="bDate" class="wdate" value="' + t + '" max="' + t + '">' +
+    '<button class="primary" data-a="saveWeight" id="wSave">Gem</button>');
+  const i = document.getElementById('bW');
+  i.addEventListener('focus', () => setTimeout(() => i.select(), 0));
+  i.addEventListener('input', wPaint);
+  document.getElementById('bDate').addEventListener('change', e => wSetDay(e.target.value, true));
+  wPaint();
+}
+function dkShift(d, n){ const [Y, M, D] = d.split('-').map(Number), x = new Date(Y, M - 1, D + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+function wPaint(){
+  const s = (boot.body && boot.body.series) || [], date = document.getElementById('bDate').value;
+  const prev = s.filter(p => p[0] < date).pop(), w = parseN(document.getElementById('bW').value), el = document.getElementById('wDelta');
+  if (!prev) el.textContent = w === null ? 'Første vejning' : '';
+  else if (w === null) el.textContent = 'Sidst ' + fmtN(prev[1]) + ' kg den ' + shortDate(prev[0]);
+  else { const d = Math.round((w - prev[1]) * 10) / 10; el.textContent = (d ? (d > 0 ? '+' : '−') + fmtN(Math.abs(d)) + ' kg' : 'Samme som') + ' siden ' + shortDate(prev[0]); }
+  document.getElementById('wSave').textContent = w === null ? 'Gem' : 'Gem ' + fmtN(w) + ' kg';
+}
+function wSetDay(v, fromPicker){
+  const t = dkToday(), y = dkShift(t, -1), other = v !== t && v !== y;
+  document.getElementById('bDate').value = v;
+  document.querySelectorAll('.wdays [data-a="wDay"]').forEach(b => b.setAttribute('aria-pressed', String(b.id === 'wOther' ? other : b.dataset.v === v)));
+  document.getElementById('wOther').textContent = other ? shortDate(v) : 'Anden dag';
+  wPaint();
 }
 function openPrList(){
   const prs = (boot.overview.totals.prList || []);
@@ -3048,6 +3094,19 @@ document.addEventListener('click', async ev => {
     }
     case 'weighIn': openWeighIn(); break;
     case 'prList': openPrList(); break;
+    case 'wStep': {
+      const i = document.getElementById('bW'), s = (boot.body && boot.body.series) || [], last = s[s.length - 1];
+      const cur = parseN(i.value), base = cur === null ? (last ? last[1] : 70) : cur;
+      i.value = fmtN(Math.round((base + 0.1 * +el.dataset.d) * 10) / 10); wPaint(); break;
+    }
+    case 'wDay': {
+      if (el.id === 'wOther'){
+        const d = document.getElementById('bDate');
+        try { if (d.showPicker){ d.showPicker(); break; } } catch(e){}
+        d.classList.add('show'); d.focus(); break;
+      }
+      wSetDay(el.dataset.v); break;
+    }
     case 'saveWeight': {
       const date = document.getElementById('bDate').value, w = parseN(document.getElementById('bW').value);
       if (w === null || w < 20 || w > 300){ toast('Skriv din vægt i kg'); break; }
