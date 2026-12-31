@@ -612,7 +612,7 @@
   .dex li:first-child{border-top:0}
   .dex li span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dex li span:last-child{color:var(--muted);font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
-  .dgo{margin-top:8px;height:44px}
+  .dgo{height:52px}
   #hday{touch-action:pan-y}
   .wplan2{margin-top:8px;padding:8px 14px 8px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
   .wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
@@ -639,6 +639,18 @@
   body.stats .mpanel{margin-top:8px;padding:0 14px 4px}
   body.stats .mph{padding:9px 0 6px}
   body.stats .mpanel .frow{padding:4px 0}
+
+  .dmeta{font-size:13px;color:var(--muted);margin-top:2px}
+  .dex li{align-items:baseline}
+  .dex .en{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dex .el{font-size:12.5px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dex li span.es{min-width:3.3em;text-align:right;color:var(--muted);font-size:13.5px}
+  .hitl{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;color:var(--muted);text-align:left}
+  .hitl span:first-child{min-width:0;line-height:1.35} .hitl b{color:var(--text)}
+  .hitl .hc{color:#9cc0ff;font-weight:650;white-space:nowrap}
+  .hgo{position:fixed;left:0;right:0;bottom:calc(var(--navh,62px) + 10px);padding:0 14px;z-index:4;pointer-events:none}
+  .hgo .dgo{display:block;max-width:532px;margin:0 auto;height:52px;pointer-events:auto;box-shadow:0 8px 24px #0009}
+  body.home .app{padding-bottom:150px}
 </style>
 </head>
 <body>
@@ -800,7 +812,12 @@ function openFinish(){
     '<button class="primary" data-a="finishNow">Afslut træning</button>' +
     '<button class="secondary" data-a="closeModal">Fortsæt</button></div></div></div>';
 }
+const LS_DUR = 'traening.dur.v1';
 function finishNow(){
+  if (st.session && st.session.ex.some(e => e.sets.some(x => x.done))){
+    const min = Math.round(swTotal() / 60000);
+    if (min >= 5){ const l = lsGet(LS_DUR) || []; l.push([st.session.date, st.session.workout, min]); lsSet(LS_DUR, l.slice(-40)); }
+  }
   histCache = null; st.session = null; st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 }; save(); releaseWake(); closeModal(); render(); flush(); loadBoot(); window.scrollTo(0, 0);
 }
 function enqueue(op){
@@ -900,6 +917,7 @@ function renderInner(){
   else app.innerHTML = st.session ? renderSession() : renderHome();
   document.body.classList.toggle('home', st.tab === 'train' && !st.session);
   document.body.classList.toggle('stats', st.tab === 'stats');
+  const nv = document.querySelector('nav'); if (nv && nv.offsetHeight) document.documentElement.style.setProperty('--navh', nv.offsetHeight + 'px');
   justTicked = null;
   renderBar(); renderSync();
 }
@@ -936,24 +954,57 @@ function renderHome(){
     (d.name === nextName ? '<i class="nxd" title="Næste"></i>' : '') + '<b>' + esc(short(d.name)) + '</b><span>' + ago(boot.lastByWorkout[d.name]) + '</span></button>').join('') +
     '<button class="dtile add" data-a="start" data-d="" aria-label="Tom træning"><b>+</b><span>tom</span></button></div>';
   homeNext = nextName;
-  h += '<div id="hday">' + homeDayHtml() + '</div><div id="hplan">' + weekPlanHtml(homeSel) + '</div>';
+  h += '<div id="hday">' + homeDayHtml() + '</div>' + homeGoHtml();
   return h;
 }
 let homeNext = null;
-// Den valgte dag og ugen i programmet – byttes ud, når man swiper eller trykker på en dag
-function homeDayHtml(){
+// Start-knappen står fast nederst over menuen, hvor tommelfingeren er
+function homeGoHtml(){
   const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0);
-  return '<section class="dcard"><div class="dch"><b>' + esc(d.name) + '</b><span>' + (d.name === homeNext ? '<em>Næste</em> · ' : '') + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></div>' +
-    '<ul class="dex">' + d.exercises.map(x => '<li><span>' + esc(x.name) + '</span><span>' + x.sets + '</span></li>').join('') + '</ul>' +
-    '<button class="primary dgo" data-a="start" data-d="' + esc(d.name) + '">Start · ' + d.exercises.length + ' øvelser, ' + sets + ' sæt</button></section>';
+  return '<div class="hgo"><button class="primary dgo" id="hGo" data-a="start" data-d="' + esc(d.name) + '">Start ' + esc(d.name) + '</button></div>';
 }
-// Skift dag: kun dagens kort glider ud til siden og ind igen; tabellen står stille og skifter bare markering
+// Den valgte dag – byttes ud, når man swiper eller trykker på en dag.
+// Hver øvelse viser bedste sæt fra sidste gang som mål; varigheden er et skøn ud fra de seneste pas på samme dag.
+function homeDayHtml(){
+  const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0), min = estMin(d.name);
+  const lastTxt = n => {
+    const st = boot.stats && boot.stats[n], ls = st && st.last && st.last.sets;
+    if (!ls || !ls.length) return '';
+    const b = ls.reduce((a, x) => e1rm(x[0] || 0, x[1] || 0) > e1rm(a[0] || 0, a[1] || 0) ? x : a, ls[0]);
+    return fmtN(b[0]) + '×' + b[1];
+  };
+  return '<section class="dcard"><div class="dch"><b>' + esc(d.name) + '</b><span>' + (d.name === homeNext ? '<em>Næste</em> · ' : '') + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></div>' +
+    '<div class="dmeta">' + (min ? 'ca. ' + min + ' min · ' : '') + d.exercises.length + ' øvelser · ' + sets + ' sæt</div>' +
+    '<ul class="dex">' + d.exercises.map(x => { const l = lastTxt(x.name);
+      return '<li><span class="en">' + esc(x.name) + '</span><span class="el">' + (l ? 'sidst ' + esc(l) : 'ny') + '</span><span class="es">' + x.sets + ' sæt</span></li>'; }).join('') + '</ul>' +
+    hitLineHtml(d.name) + '</section>';
+}
+// Skøn over passets længde: midterste af de seneste tre pas på samme dag (fra loggen eller stopuret)
+function estMin(name){
+  const l = [];
+  (histNow() || []).forEach(s => { if (s.workout === name && s.min >= 10 && s.min <= 150) l.push([s.date, s.min]); });
+  (lsGet(LS_DUR) || []).forEach(([date, w, m]) => { if (w === name && m >= 10 && m <= 150 && !l.some(x => x[0] === date)) l.push([date, m]); });
+  const r = l.sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 3).map(x => x[1]).sort((a, b) => a - b);
+  return r.length ? Math.round(r[Math.floor((r.length - 1) / 2)] / 5) * 5 || 5 : 0;
+}
+// Én linje om hvad dagen rammer; tryk for at se hele ugen i programmet
+function hitLineHtml(sel){
+  const days = boot.days.map((d, i) => Object.assign({ _id: 'd' + i }, d)), rows = draftMuscles(days), si = boot.days.findIndex(d => d.name === sel);
+  const hit = rows.filter(r => (r.by['d' + si] || 0) > 0), miss = rows.filter(r => !((r.by['d' + si] || 0) > 0) && r.sets > 0);
+  return '<button class="hitl" data-a="weekPlan"><span>Rammer <b>' + hit.length + '</b> af ' + rows.filter(r => r.sets > 0).length +
+    (miss.length ? ' · ikke ' + esc(miss.map(r => r.name).join(', ')) : '') + '</span><span class="hc">Ugen ›</span></button>';
+}
+function openWeekPlan(){
+  modal('<div class="mtop"><div class="grow"><h3>Ugen i programmet</h3></div><button class="btn" data-a="closeModal">Luk</button></div>' +
+    '<div class="sub" style="margin:4px 0 10px">Sæt pr. uge og hvilke dage musklen trænes. Den viste dag er mørkere blå.</div>' + weekPlanHtml(homeSel));
+}
+// Skift dag: kun dagens kort glider ud til siden og ind igen; Start-knappen står stille og skifter navn
 function homeShow(name, dir){
   const el = document.getElementById('hday');
   if (!el || name === homeSel){ if (el){ el.style.transition = 'transform .2s ease-out, opacity .2s'; el.style.transform = ''; el.style.opacity = ''; } return; }
   const swap = () => {
     homeSel = name; el.innerHTML = homeDayHtml();
-    const pl = document.getElementById('hplan'); if (pl) pl.innerHTML = weekPlanHtml(name);
+    const g = document.getElementById('hGo'); if (g){ g.dataset.d = name; g.textContent = 'Start ' + name; }
     document.querySelectorAll('.dtile[data-a="homeSel"]').forEach(b => { const on = b.dataset.d === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   };
   if (!dir){ swap(); return; }
@@ -1309,7 +1360,7 @@ let histCache = null, histMem = null;
 function histNow(){
   if (histMem) return histMem;
   const c = lsGet(LS_HIST);
-  if (c && Array.isArray(c.v)) histMem = c.v.map(([date, sets]) => ({ date, sets: sets.map(([exercise, weight, reps]) => ({ exercise, weight, reps })) }));
+  if (c && Array.isArray(c.v)) histMem = c.v.map(([date, sets, workout, min]) => ({ date, workout: workout || '', min: min == null ? null : min, sets: sets.map(([exercise, weight, reps]) => ({ exercise, weight, reps })) }));
   return histMem;
 }
 const histFresh = () => !!(histCache && histCache.done && Date.now() - histCache.at < 10 * 60e3);
@@ -1322,8 +1373,8 @@ function loadHist(){
       all.push(...r.sessions); off += r.sessions.length;
       if (!r.more || !r.sessions.length) break;
     }
-    histMem = all.map(s => ({ date: s.date, sets: s.sets.map(x => ({ exercise: x.exercise, weight: x.weight, reps: x.reps })) }));
-    lsSet(LS_HIST, { at: Date.now(), v: histMem.map(s => [s.date, s.sets.map(x => [x.exercise, x.weight, x.reps])]) });
+    histMem = all.map(s => ({ date: s.date, workout: s.workout || '', min: s.min == null ? null : s.min, sets: s.sets.map(x => ({ exercise: x.exercise, weight: x.weight, reps: x.reps })) }));
+    lsSet(LS_HIST, { at: Date.now(), v: histMem.map(s => [s.date, s.sets.map(x => [x.exercise, x.weight, x.reps]), s.workout, s.min]) });
     histCache.done = true;
     return histMem;
   })();
@@ -3033,6 +3084,7 @@ document.addEventListener('click', async ev => {
     case 'mPane': { const ps = document.getElementById('mpanes'); if (ps) ps.scrollTo({ left: +el.dataset.p * ps.clientWidth, behavior: 'smooth' }); break; }
     case 'musStep': musStep(+el.dataset.d); break;
     case 'pickProg': openProgPicker(); break;
+    case 'weekPlan': openWeekPlan(); break;
     case 'homeSel': { const a = boot.days.findIndex(x => x.name === homeSel), b = boot.days.findIndex(x => x.name === el.dataset.d); homeShow(el.dataset.d, b > a ? 1 : -1); break; }
     case 'goProgs': closeModal(); st.tab = 'data'; dataView = 'prog'; save(); render(); window.scrollTo(0, 0); if (!progs) loadProgs(); break;
     case 'setProg': {
@@ -3292,7 +3344,8 @@ setInterval(updateClocks, 1000);
 
 if (!KEY){
   document.getElementById('app').innerHTML = '<div class="msg">Åbn siden via dit personlige link (med ?k=…) én gang på denne enhed.</div>';
-} else { render(); loadBoot(); flush(); if (st.tab === 'data' && dataView === 'prog') loadProgs(); if (st.tab === 'stats') loadHist().catch(() => {}); }
+} else { render(); loadBoot(); flush(); if (st.tab === 'data' && dataView === 'prog') loadProgs();
+  setTimeout(() => loadHist().then(() => { refreshHistPane(); const el = document.getElementById('hday'); if (el && st.tab === 'train' && !st.session && boot) el.innerHTML = homeDayHtml(); }).catch(() => {}), st.tab === 'stats' ? 0 : 1500); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
