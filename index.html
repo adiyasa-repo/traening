@@ -565,7 +565,11 @@
   .mpane .months{height:80px}
   .sx.mr{display:block;color:var(--dim);font-size:12.5px}
   .mpane h2{margin:12px 2px 2px}
-  .sx{display:grid;grid-template-columns:minmax(0,1fr) auto 46px;gap:8px;align-items:baseline;font-size:13px;line-height:1.3;padding:1px 2px}
+  .sx{padding:2px 2px 1px}
+  .sx + .sx{border-top:1px solid var(--line)}
+  .sx .l1{display:grid;grid-template-columns:minmax(0,1fr) auto 46px;gap:8px;align-items:baseline;font-size:13px;line-height:1.2}
+  .sx .sp{display:block;width:100%;height:14px;margin-top:1px}
+  .mpane:has(.sx:nth-child(4)) .months{height:66px}
   .sx .n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
   .sx .n i{font-style:normal;color:var(--dim);font-size:12px}
   .sx .f{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
@@ -1524,7 +1528,7 @@ function periodPane(o){
     '<div class="months' + (few ? ' few' : '') + '">' + o.rows.map((r, i) =>
       '<div class="mo' + (i === o.rows.length - 1 ? ' now' : '') + (r.ny ? ' ny' : '') + '"><div class="c">' + val(r.wk) + '</div>' +
       '<div class="b" style="height:calc((100% - 46px) * ' + (r.wk / mx).toFixed(3) + ')"></div><div class="x">' + r.label + '</div></div>').join('') + '</div>' +
-    '<h2>Styrke</h2>' + histLine(o.rows, o.short ? 50 : 72) + (o.extra || '') + (o.note ? '<div class="legend">' + o.note + '</div>' : '');
+    (o.perEx ? '<h2>Styrke pr. øvelse <span class="h2s">siden du startede på den</span></h2>' + o.extra : '<h2>Styrke</h2>' + histLine(o.rows)) + (o.note ? '<div class="legend">' + o.note + '</div>' : '');
 }
 // Hele loggen bruges til "Siden start". Den gemmes på telefonen, så den vises med det samme, og hentes på ny i baggrunden,
 // når Oversigt åbnes (højst hvert 10. minut, og altid efter et nyt pas).
@@ -1603,7 +1607,8 @@ function histSeries(M, sessions){
     return { k, label: MDA[mo - 1], y, wk, s, sets: d ? d.sets : 0 };
   });
   const now = at(months.length - 1).sort((a, b) => b.w - a.w || b.pct - a.pct);
-  return { first, rows, now };
+  now.forEach(x => { const b = base[x.ex]; x.pts = exs[x.ex].filter(v => v.i >= b.i && v.e / b.e <= 3 && v.e / b.e >= 1 / 3).map(v => [v.i, (v.e / b.e - 1) * 100]); });
+  return { first, rows, now, n: months.length };
 }
 function histPane(M, sessions){
   const H = histSeries(M, sessions);
@@ -1620,12 +1625,22 @@ function histPane(M, sessions){
   // Under grafen: øvelserne bag tallet – start → nu for hver øvelse
   const fs = a => fmtN(a[0]) + '×' + a[1];
   const more = H.now.length > 6 ? H.now.length - 5 : 0, shown = more ? H.now.slice(0, 5) : H.now;
-  const list = H.now.length ? '<div class="sxl' + (H.now.length >= 5 ? ' lng' : '') + '">' + shown.map(x => '<div class="sx"><span class="n">' + esc(x.ex) + (x.w < 1 ? ' <i>tæller ' + (x.w === 0.5 ? 'halvt' : fmtW(x.w)) + '</i>' : '') + '</span>' +
-    '<span class="f">' + fs(x.from) + ' → ' + fs(x.to) + '</span><b class="' + (x.pct > 0.5 ? 'up' : x.pct < -0.5 ? 'dn' : '') + '">' + pctTxt(Math.round(x.pct)) + '</b></div>').join('') +
-    (more ? '<div class="sx mr">+ ' + more + ' øvelser mere tæller med</div>' : '') + '</div>' : '';
+  // Hver øvelse får sin egen lille graf på samme tidslinje som søjlerne ovenfor: 0 % er der, hvor du startede på øvelsen
+  const sp = x => {
+    const vs = x.pts.map(p => p[1]), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), rg = hi - lo || 1;
+    const X = i => ((i + 0.5) / H.n * 320).toFixed(1), Y = v => (2 + (hi - v) / rg * 14).toFixed(1), l = x.pts[x.pts.length - 1];
+    return '<svg class="sp" viewBox="0 0 320 18" preserveAspectRatio="none" aria-hidden="true">' +
+      '<line x1="' + X(x.pts[0][0]) + '" x2="320" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#2c3a4f" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + x.pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]) + ' ' + Y(p[1])).join(' ') + '" fill="none" stroke="#7aa7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+      '<path d="M' + X(l[0]) + ' ' + Y(l[1]) + 'h0" stroke="#eef1f5" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+  };
+  const list = H.now.length ? '<div class="sxl">' + shown.map(x => '<div class="sx"><div class="l1"><span class="n">' + esc(x.ex) + (x.w < 1 ? ' <i>tæller ' + (x.w === 0.5 ? 'halvt' : fmtW(x.w)) + '</i>' : '') + '</span>' +
+    '<span class="f">' + fs(x.from) + ' → ' + fs(x.to) + '</span><b class="' + (x.pct > 0.5 ? 'up' : x.pct < -0.5 ? 'dn' : '') + '">' + pctTxt(Math.round(x.pct)) + '</b></div>' + sp(x) + '</div>').join('') +
+    (more ? '<div class="sx mr">+ ' + more + ' øvelser mere tæller med</div>' : '') + '</div>'
+    : '<div class="msg" style="padding:14px 0">For lidt data endnu – en øvelse skal være lavet i mindst tre forskellige måneder.</div>';
   const last = sv.length ? sv[sv.length - 1].s : null;
   return periodPane({ rows, chg: H.now.length ? last : null, chgTxt: 'snit af øvelserne',
-    avg: total / weeks, sub: 'snit pr. måned', note: '', extra: list, short: H.now.length >= 5 });
+    avg: total / weeks, sub: 'snit pr. måned', note: '', extra: list, perEx: true });
 }
 function histLine(rows, hh){
   const pts = rows.map((r, i) => [i, r.s]).filter(p => p[1] !== null);
