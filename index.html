@@ -1056,7 +1056,8 @@ function estMin(name){
   (histNow() || []).forEach(s => { if (s.workout === name && s.min >= 10 && s.min <= 150) l.push([s.date, s.min]); });
   (lsGet(LS_DUR) || []).forEach(([date, w, m]) => { if (w === name && m >= 10 && m <= 150 && !l.some(x => x[0] === date)) l.push([date, m]); });
   const r = l.sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 3).map(x => x[1]).sort((a, b) => a - b);
-  return r.length ? Math.round(r[Math.floor((r.length - 1) / 2)] / 5) * 5 || 5 : 0;
+  // Kræver mindst to pas, så ét langt pas (fx med en pause) ikke giver et skævt skøn
+  return r.length >= 2 ? Math.round(r[Math.floor((r.length - 1) / 2)] / 5) * 5 || 5 : 0;
 }
 // Én linje om hvad dagen rammer; tryk for at se hele ugen i programmet
 function hitLineHtml(sel){
