@@ -160,6 +160,10 @@
   .kv b{font-size:32px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
   .kv span{font-size:14px;font-weight:650;color:var(--muted)}
   .ks{margin-top:auto;font-size:12.5px;color:var(--muted)}
+  .kbars{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;align-items:end;height:30px;margin:10px 0 8px}
+  .kbars i{display:block;border-radius:3px;background:linear-gradient(180deg,var(--accent),var(--accent2));opacity:.38}
+  .kbars i.hi{opacity:1}
+  .kbars i.z{height:3px!important;background:var(--card3);opacity:1}
   .kstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:12px 0 8px}
   .kstrip i{height:14px;border-radius:4px;background:var(--card3)}
   .kstrip i.on{background:linear-gradient(180deg,var(--accent),var(--accent2))}
@@ -693,6 +697,7 @@
   body.stats .kcard{min-height:0;padding:10px 12px 9px}
   body.stats .kv b{font-size:28px}
   body.stats .kstrip{margin:9px 0 7px} body.stats .kstrip i{height:12px}
+  body.stats .kbars{height:24px;margin:8px 0 7px}
   body.stats .kspark{margin:6px 0 4px}
   body.stats .mpanel{margin-top:8px;padding:0 14px 4px}
   body.stats .mph{padding:9px 0 6px}
@@ -1315,15 +1320,10 @@ function renderStats(){
   const o = boot.overview;
   if (!o) return '<div class="top"><div><h1>Oversigt</h1></div></div><div class="msg">Ingen data endnu</div>';
   const t = o.totals, n = x => Number(x || 0).toLocaleString('da-DK');
-  const d7 = t.days7 || [], trained = d7.filter(Boolean).length;
   // Alt på én skærm: titel med totaler, de to kort og musklerne
   let h = '<div class="htop"><div><h1>Oversigt</h1><span class="stot">' + n(t.sessions) + ' pas · ' + n(t.sets) + ' sæt · ' + fmtN(t.volumeT) + ' t</span></div></div>';
   // To kort side om side: denne uge og vægt
-  h += '<div class="duo">' +
-    '<div class="kcard"><div class="kv"><b>' + n(t.sets7) + '</b><span>sæt</span></div>' +
-      '<div class="kstrip">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<i class="' + (d7[i] ? 'on' : '') + (i === 6 ? ' today' : '') + '"></i>').join('') + '</div>' +
-      '<div class="ks">' + trained + (trained === 1 ? ' dag' : ' dage') + ' · ' + fmtN(t.volume7T || 0) + ' t</div></div>' +
-    weightCard() + '</div>';
+  h += '<div class="duo">' + freqCard() + weightCard() + '</div>';
   // Musklerne – hele bredden
   // Musklerne: overskriften sidder i panelet, og ugedagene står over prikkerne, så man kan se hvilke dage musklen er trænet
   const WD = ['S', 'M', 'T', 'O', 'T', 'F', 'L'], today = new Date();
@@ -1339,6 +1339,29 @@ function renderStats(){
   h += '</div>';
   return h;
 }
+// Hvor ofte: pas pr. uge og sæt pr. pas i snit over de sidste 4 uger, og 8 søjler med antal pas pr. uge.
+// Ugerne er 7 dage regnet bagud fra i dag, så den sidste søjle aldrig er en halv uge. De 4 uger, snittet bygger på, er lyse.
+function freqStats(hs){
+  const t = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5, now = t(dkToday());
+  const wk = Array(8).fill(0); let n4 = 0, s4 = 0;
+  hs.forEach(s => {
+    const d = now - t(s.date); if (d < 0 || d >= 56) return;
+    const w = Math.floor(d / 7); wk[7 - w]++;
+    if (w < 4){ n4++; s4 += s.sets.length; }
+  });
+  return { wk, perWeek: n4 / 4, perSess: n4 ? s4 / n4 : null };
+}
+function freqCard(){
+  const hs = histNow(), f = hs ? freqStats(hs) : null, one = v => fmtN(Math.round(v * 10) / 10);
+  const mx = f ? Math.max(4, ...f.wk) : 4;
+  const bars = f ? f.wk.map((v, i) => '<i class="' + (i >= 4 ? 'hi' : '') + (v ? '' : ' z') + '" style="height:' + (v ? Math.max(18, Math.round(v / mx * 100)) : 100) + '%" title="' + v + ' pas"></i>').join('')
+                 : Array(8).fill('<i class="z" style="height:100%"></i>').join('');
+  return '<div class="kcard" id="kfreq" aria-label="Pas pr. uge de sidste 4 uger">' +
+    '<div class="kv"><b>' + (f ? one(f.perWeek) : '…') + '</b><span>pas/uge</span></div>' +
+    '<div class="kbars" aria-hidden="true">' + bars + '</div>' +
+    '<div class="ks">' + (f ? (f.perSess === null ? 'Ingen pas de sidste 4 uger' : one(f.perSess) + ' sæt pr. pas') : 'Henter historik …') + '</div></div>';
+}
+function refreshFreq(){ const k = document.getElementById('kfreq'); if (k && histNow()) k.outerHTML = freqCard(); }
 // Vægtkort: seneste vægt, ændring og en lille kurve over de sidste 6 måneder
 function weightCard(){
   const s = ((boot.body && boot.body.series) || []).slice();
@@ -3087,7 +3110,7 @@ document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, ei = +el.dataset.e, si = +el.dataset.s, s = st.session;
   switch (a){
-    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats'){ loadBoot(); loadHist().then(refreshHistPane).catch(() => {}); } if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); if (st.tab === 'data' && dataView === 'prog' && !progs) loadProgs(); break;
+    case 'tab': st.tab = el.dataset.t; save(); render(); window.scrollTo(0, 0); if (st.tab === 'stats'){ loadBoot(); loadHist().then(() => { refreshHistPane(); refreshFreq(); }).catch(() => {}); } if (st.tab === 'data' && dataView === 'log' && !sess) loadLog(true); if (st.tab === 'data' && dataView === 'prog' && !progs) loadProgs(); break;
     case 'reload': loadBoot(); break;
     case 'start': startSession(el.dataset.d); break;
     case 'finish': openFinish(); break;
@@ -3489,7 +3512,7 @@ setInterval(updateClocks, 1000);
 if (!KEY){
   document.getElementById('app').innerHTML = '<div class="msg">Åbn siden via dit personlige link (med ?k=…) én gang på denne enhed.</div>';
 } else { render(); loadBoot(); flush(); if (st.tab === 'data' && dataView === 'prog') loadProgs();
-  setTimeout(() => loadHist().then(() => { refreshHistPane(); const el = document.getElementById('hday'); if (el && st.tab === 'train' && !st.session && boot) el.innerHTML = homeDayHtml(); }).catch(() => {}), st.tab === 'stats' ? 0 : 1500); }
+  setTimeout(() => loadHist().then(() => { refreshHistPane(); refreshFreq(); const el = document.getElementById('hday'); if (el && st.tab === 'train' && !st.session && boot) el.innerHTML = homeDayHtml(); }).catch(() => {}), st.tab === 'stats' ? 0 : 1500); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
