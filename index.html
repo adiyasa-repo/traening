@@ -876,12 +876,8 @@ function openFinish(){
     '<button class="primary" data-a="finishNow">Afslut træning</button>' +
     '<button class="secondary" data-a="closeModal">Fortsæt</button></div></div></div>';
 }
-const LS_DUR = 'traening.dur.v1';
+try { localStorage.removeItem('traening.dur.v1'); } catch (e) {}   // tidligere gemte pas-længder; bruges ikke længere
 function finishNow(){
-  if (st.session && st.session.ex.some(e => e.sets.some(x => x.done))){
-    const min = Math.round(swTotal() / 60000);
-    if (min >= 5){ const l = lsGet(LS_DUR) || []; l.push([st.session.date, st.session.workout, min]); lsSet(LS_DUR, l.slice(-40)); }
-  }
   histCache = null; st.session = null; sessSel = -1; st.sw = { running: false, start: 0, before: 0, lapStart: 0, lapBefore: 0, lap: 1 }; save(); releaseWake(); closeModal(); render(); flush(); loadBoot(); window.scrollTo(0, 0);
 }
 function enqueue(op){
@@ -918,7 +914,10 @@ function tick(ei, si){
   if (set.pr){ ex.sets.forEach(x => { if (x !== set) x.pr = false; }); toast('Ny PR på ' + ex.name + ' 🏆', true); }
   if (ex.sets.every(x => x.done)) ex.open = false;
   justTicked = ei + '-' + si;
-  enqueue({ type: 'log', item: { id: set.id, date: s.date, workout: s.workout, exercise: ex.name, set: setNo, weight: w, reps: r, ts: now, rest: null } });
+  // Tid for sættet: sekunder siden forrige afkrydsede sæt (stopurets omgang, uden tid hvor stopuret stod på pause).
+  // Det første sæt måles fra passets start, og mellem to øvelser tæller skiftet med.
+  const lapS = st.sw && (st.sw.running || st.sw.lapBefore) ? Math.round(swLap() / 1000) : null;
+  enqueue({ type: 'log', item: { id: set.id, date: s.date, workout: s.workout, exercise: ex.name, set: setNo, weight: w, reps: r, ts: now, rest: lapS } });
   if (navigator.vibrate) navigator.vibrate(set.pr ? [30, 60, 30] : 25);
   swAutoLap(now);
   save(); refresh([ei]); renderBar(); flush();
@@ -1035,9 +1034,9 @@ function homeGoHtml(){
   return '<div class="hgo"><button class="primary dgo" id="hGo" data-a="start" data-d="' + esc(d.name) + '">Start ' + esc(d.name) + '</button></div>';
 }
 // Den valgte dag – byttes ud, når man swiper eller trykker på en dag.
-// Hver øvelse viser bedste sæt fra sidste gang som mål; varigheden er et skøn ud fra de seneste pas på samme dag.
+// Hver øvelse viser bedste sæt fra sidste gang som mål.
 function homeDayHtml(){
-  const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0), min = estMin(d.name);
+  const d = boot.days.find(x => x.name === homeSel), sets = d.exercises.reduce((a, x) => a + x.sets, 0);
   const lastTxt = n => {
     const st = boot.stats && boot.stats[n], ls = st && st.last && st.last.sets;
     if (!ls || !ls.length) return '';
@@ -1045,19 +1044,10 @@ function homeDayHtml(){
     return fmtN(b[0]) + '×' + b[1];
   };
   return '<section class="dcard"><div class="dch"><b>' + esc(d.name) + '</b><span>' + (d.name === homeNext ? '<em>Næste</em> · ' : '') + esc(agoTxt(boot.lastByWorkout[d.name])) + '</span></div>' +
-    '<div class="dmeta">' + (min ? 'ca. ' + min + ' min · ' : '') + d.exercises.length + ' øvelser · ' + sets + ' sæt</div>' +
+    '<div class="dmeta">' + d.exercises.length + ' øvelser · ' + sets + ' sæt</div>' +
     '<ul class="dex">' + d.exercises.map(x => { const l = lastTxt(x.name);
       return '<li><span class="en">' + esc(x.name) + '</span><span class="el">' + (l ? 'sidst ' + esc(l) : 'ny') + '</span><span class="es">' + x.sets + ' sæt</span></li>'; }).join('') + '</ul>' +
     hitLineHtml(d.name) + '</section>';
-}
-// Skøn over passets længde: midterste af de seneste tre pas på samme dag (fra loggen eller stopuret)
-function estMin(name){
-  const l = [];
-  (histNow() || []).forEach(s => { if (s.workout === name && s.min >= 10 && s.min <= 150) l.push([s.date, s.min]); });
-  (lsGet(LS_DUR) || []).forEach(([date, w, m]) => { if (w === name && m >= 10 && m <= 150 && !l.some(x => x[0] === date)) l.push([date, m]); });
-  const r = l.sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 3).map(x => x[1]).sort((a, b) => a - b);
-  // Kræver mindst to pas, så ét langt pas (fx med en pause) ikke giver et skævt skøn
-  return r.length >= 2 ? Math.round(r[Math.floor((r.length - 1) / 2)] / 5) * 5 || 5 : 0;
 }
 // Én linje om hvad dagen rammer; tryk for at se hele ugen i programmet
 function hitLineHtml(sel){
@@ -1523,7 +1513,7 @@ let histCache = null, histMem = null;
 function histNow(){
   if (histMem) return histMem;
   const c = lsGet(LS_HIST);
-  if (c && Array.isArray(c.v)) histMem = c.v.map(([date, sets, workout, min]) => ({ date, workout: workout || '', min: min == null ? null : min, sets: sets.map(([exercise, weight, reps]) => ({ exercise, weight, reps })) }));
+  if (c && Array.isArray(c.v)) histMem = c.v.map(([date, sets, workout]) => ({ date, workout: workout || '', sets: sets.map(([exercise, weight, reps]) => ({ exercise, weight, reps })) }));
   return histMem;
 }
 const histFresh = () => !!(histCache && histCache.done && Date.now() - histCache.at < 10 * 60e3);
@@ -1536,8 +1526,8 @@ function loadHist(){
       all.push(...r.sessions); off += r.sessions.length;
       if (!r.more || !r.sessions.length) break;
     }
-    histMem = all.map(s => ({ date: s.date, workout: s.workout || '', min: s.min == null ? null : s.min, sets: s.sets.map(x => ({ exercise: x.exercise, weight: x.weight, reps: x.reps })) }));
-    lsSet(LS_HIST, { at: Date.now(), v: histMem.map(s => [s.date, s.sets.map(x => [x.exercise, x.weight, x.reps]), s.workout, s.min]) });
+    histMem = all.map(s => ({ date: s.date, workout: s.workout || '', sets: s.sets.map(x => ({ exercise: x.exercise, weight: x.weight, reps: x.reps })) }));
+    lsSet(LS_HIST, { at: Date.now(), v: histMem.map(s => [s.date, s.sets.map(x => [x.exercise, x.weight, x.reps]), s.workout]) });
     histCache.done = true;
     return histMem;
   })();
